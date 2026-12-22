@@ -70,6 +70,7 @@
 #include "GameClient/GadgetSlider.h"
 #include "GameClient/GameText.h"
 #include "GameClient/HeaderTemplate.h"
+#include "GameClient/Widescreen.h"
 
 
 
@@ -523,6 +524,15 @@ static Bool parseTooltip( const char *token, WinInstanceData *instData,
 
 }
 
+// TheSuperHackers @feature Is set while parsing a window script that keeps its proportions on wide displays.
+static Bool keepScriptAspect = FALSE;
+
+static Bool isProportionalScript( const AsciiString &filename )
+{
+	return TheGlobalData->m_proportionalControlBar
+		&& (filename.compareNoCase("ControlBar.wnd") == 0 || filename.compareNoCase("GeneralsExpPoints.wnd") == 0);
+}
+
 // parseScreenRect ============================================================
 /** Parse the screen rect entry which tells us the position and size
 	* of window.  Note we scale for the current resolution if needed
@@ -560,12 +570,12 @@ static Bool parseScreenRect( const char *token, char *buffer,
 	// shrink or expand the screen region by the ratio of the current
 	// resolution divided by the creation resolution
 	//
-	Real xScale = (Real)TheDisplay->getWidth() / (Real)createRes.x;
-	Real yScale = (Real)TheDisplay->getHeight() / (Real)createRes.y;
-	screenRegion.lo.x = (Int)((Real)screenRegion.lo.x * xScale);
-	screenRegion.lo.y = (Int)((Real)screenRegion.lo.y * yScale);
-	screenRegion.hi.x = (Int)((Real)screenRegion.hi.x * xScale);
-	screenRegion.hi.y = (Int)((Real)screenRegion.hi.y * yScale);
+	const widescreen::UITransform transform = widescreen::getUITransform(
+		TheDisplay->getWidth(), TheDisplay->getHeight(), createRes.x, createRes.y, keepScriptAspect);
+	screenRegion.lo.x = (Int)((Real)screenRegion.lo.x * transform.scaleX + transform.offsetX);
+	screenRegion.lo.y = (Int)((Real)screenRegion.lo.y * transform.scaleY);
+	screenRegion.hi.x = (Int)((Real)screenRegion.hi.x * transform.scaleX + transform.offsetX);
+	screenRegion.hi.y = (Int)((Real)screenRegion.hi.y * transform.scaleY);
 
 	//
 	// given the screen region upper left compute the upper left that we
@@ -2744,6 +2754,8 @@ GameWindow *GameWindowManager::winCreateFromScript( AsciiString filenameString,
 
 	// zero info struct
 	//memset( &scriptInfo, 0, sizeof( WindowLayoutInfo ) ); // it's a class - use a constructor
+
+	keepScriptAspect = isProportionalScript( filenameString );
 
   // Reset the window stack
   resetWindowStack();

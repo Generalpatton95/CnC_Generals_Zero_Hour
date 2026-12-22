@@ -332,6 +332,8 @@ private:
 	void calcDeltaScroll(Coord2D &screenDelta);
 	bool getDesiredTerrainDrawSize(ICoord2D &dimensions) const;
 	void updateTerrain();
+	Real getViewWidthScale() const;																///< how much wider than 4:3 the view is
+	void applyFieldOfView(Real angle);														///< set the 4:3 horizontal field of view on the camera, widened for the display
 
 	// (gth) C&C3 animation controlled camera feature
 	Bool				m_isCameraSlaved;

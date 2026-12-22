@@ -273,7 +273,10 @@ public:
 
 private:
 	ControlBarScheme *m_currentScheme;													///< the current scheme that everythign uses
+	void setMultiplier( const ICoord2D &creationRes );
+
 	Coord2D m_multiplier;
+	Int m_offsetX;																							///< display offset of a scheme that is centered on a wide display
 
 	typedef std::list< ControlBarScheme* > ControlBarSchemeList;			///< list of control bar schemes
 	ControlBarSchemeList m_schemeList;
