@@ -24,12 +24,12 @@
 
 // FILE: BattleHonors.h /////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
-//                                                                          
-//                       Electronic Arts Pacific.                          
-//                                                                          
-//                       Confidential Information                           
-//                Copyright (C) 2002 - All Rights Reserved                  
-//                                                                          
+//
+//                       Electronic Arts Pacific.
+//
+//                       Confidential Information
+//                Copyright (C) 2002 - All Rights Reserved
+//
 //-----------------------------------------------------------------------------
 //
 //	created:	Sep 2002
@@ -37,16 +37,13 @@
 //	Filename: 	BattleHonors.h
 //
 //	author:		Chris Huybregts
-//	
-//	purpose:	
+//
+//	purpose:
 //
 //-----------------------------------------------------------------------------
 ///////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-
-#ifndef __BATTLE_HONORS_H_
-#define __BATTLE_HONORS_H_
 
 //-----------------------------------------------------------------------------
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
@@ -84,7 +81,7 @@ enum
 	BATTLE_HONOR_BLITZ10				= 0x0008000,
 	BATTLE_HONOR_FAIR_PLAY			= 0x0010000,
 	BATTLE_HONOR_APOCALYPSE			= 0x0020000,
-	BATTLE_HONOR_OFFICERSCLUB		= 0x0040000,
+	//BATTLE_HONOR_OFFICERSCLUB	= 0x0040000,
 	//BATTLE_HONOR_SOLO_USA_B			= 0x0010000,
 	//BATTLE_HONOR_SOLO_USA_S			= 0x0020000,
 	//BATTLE_HONOR_SOLO_USA_G			= 0x0040000,
@@ -123,5 +120,3 @@ enum
 //-----------------------------------------------------------------------------
 // EXTERNALS //////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
-
-#endif // __BATTLE_HONORS_H_

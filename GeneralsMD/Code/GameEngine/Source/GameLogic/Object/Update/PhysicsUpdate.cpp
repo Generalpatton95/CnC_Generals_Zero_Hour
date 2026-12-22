@@ -22,18 +22,20 @@
 //																																						//
 ////////////////////////////////////////////////////////////////////////////////
 
-// PhysicsBehavior.cpp 
+// PhysicsBehavior.cpp
 // Simple rigid body physics
 // Author: Michael S. Booth, November 2001
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 // please talk to MDC (x36804) before taking this out
 #define NO_DEBUG_CRC
 
 #include "Common/PerfTimer.h"
+#include "Common/Player.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
+#include "GameClient/FXList.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -67,15 +69,12 @@ const Real STUN_RELIEF_EPSILON = 0.5f;
 
 #include "Common/CRCDebug.h"
 
+#include <Utility/algorithm_adapter.h>
+
 const Int MOTIVE_FRAMES = LOGICFRAMES_PER_SECOND / 3;
 
 #define SLEEPY_PHYSICS
 
-#ifdef _INTERNAL
-// for occasional debugging...
-//#pragma optimize("", off)
-//#pragma MESSAGE("************************************** WARNING, optimization disabled for debugging purposes")
-#endif
 
 //-------------------------------------------------------------------------------------------------
 static Real angleBetweenVectors(const Coord3D& inCurDir, const Coord3D& inGoalDir)
@@ -106,8 +105,8 @@ static Real heightToSpeed(Real height)
 {
 	// don't bother trying to remember how far we've fallen; instead,
 	// back-calc it from our speed & gravity... v = sqrt(2*g*h)
-	return sqrt(fabs(2.0f * TheGlobalData->m_gravity * height));
-} 
+	return WWMath::Sqrt(WWMath::Fabs(2.0f * TheGlobalData->m_gravity * height));
+}
 
 //-------------------------------------------------------------------------------------------------
 PhysicsBehaviorModuleData::PhysicsBehaviorModuleData()
@@ -117,7 +116,7 @@ PhysicsBehaviorModuleData::PhysicsBehaviorModuleData()
 	m_shockMaxYaw = DEFAULT_SHOCK_YAW;
 	m_shockMaxPitch = DEFAULT_SHOCK_PITCH;
 	m_shockMaxRoll = DEFAULT_SHOCK_ROLL;
-	
+
 	m_forwardFriction = DEFAULT_FORWARD_FRICTION;
 	m_lateralFriction = DEFAULT_LATERAL_FRICTION;
 	m_ZFriction = DEFAULT_Z_FRICTION;
@@ -132,7 +131,7 @@ PhysicsBehaviorModuleData::PhysicsBehaviorModuleData()
 		thru some bizarre editing mishap, we have been double-apply pitch/roll/yaw rates
 		to objects for, well, a long time, it looks like. I have corrected that problem
 		in the name of efficiency, but to maintain the same visual appearance without having
-		to edit every freaking INI in the world at this point, I am just multiplying 
+		to edit every freaking INI in the world at this point, I am just multiplying
 		all the results by a factor so that the effect is the same (but with less execution time).
 		I have put this factor into INI in the unlikely event we ever need to change it,
 		but defaulting it to 2 is, in fact, the right thing for now... (srj)
@@ -150,7 +149,7 @@ static void parseHeightToSpeed( INI* ini, void * /*instance*/, void *store, cons
 	// back-calc it from our speed & gravity... v = sqrt(2*g*h)
 	Real height = INI::scanReal(ini->getNextToken());
 	*(Real *)store = heightToSpeed(height);
-} 
+}
 
 //-------------------------------------------------------------------------------------------------
 static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
@@ -158,40 +157,40 @@ static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, con
 	Real fricPerSec = INI::scanReal(ini->getNextToken());
 	Real fricPerFrame = fricPerSec * SECONDS_PER_LOGICFRAME_REAL;
 	*(Real *)store = fricPerFrame;
-} 
+}
 
 //-------------------------------------------------------------------------------------------------
-/*static*/ void PhysicsBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p) 
+/*static*/ void PhysicsBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
   UpdateModuleData::buildFieldParse(p);
 
-	static const FieldParse dataFieldParse[] = 
+	static const FieldParse dataFieldParse[] =
 	{
-		{ "Mass",								INI::parsePositiveNonZeroReal,		NULL, offsetof( PhysicsBehaviorModuleData, m_mass ) },
+		{ "Mass",								INI::parsePositiveNonZeroReal,		nullptr, offsetof( PhysicsBehaviorModuleData, m_mass ) },
 
-		{ "ShockResistance",		INI::parsePositiveNonZeroReal,		NULL, offsetof( PhysicsBehaviorModuleData, m_shockResistance ) },
-		{ "ShockMaxYaw",				INI::parsePositiveNonZeroReal,		NULL, offsetof( PhysicsBehaviorModuleData, m_shockMaxYaw ) },
-		{ "ShockMaxPitch",			INI::parsePositiveNonZeroReal,		NULL, offsetof( PhysicsBehaviorModuleData, m_shockMaxPitch ) },
-		{ "ShockMaxRoll",				INI::parsePositiveNonZeroReal,		NULL, offsetof( PhysicsBehaviorModuleData, m_shockMaxRoll ) },
+		{ "ShockResistance",		INI::parsePositiveNonZeroReal,		nullptr, offsetof( PhysicsBehaviorModuleData, m_shockResistance ) },
+		{ "ShockMaxYaw",				INI::parsePositiveNonZeroReal,		nullptr, offsetof( PhysicsBehaviorModuleData, m_shockMaxYaw ) },
+		{ "ShockMaxPitch",			INI::parsePositiveNonZeroReal,		nullptr, offsetof( PhysicsBehaviorModuleData, m_shockMaxPitch ) },
+		{ "ShockMaxRoll",				INI::parsePositiveNonZeroReal,		nullptr, offsetof( PhysicsBehaviorModuleData, m_shockMaxRoll ) },
 
-		{ "ForwardFriction",			parseFrictionPerSec,		NULL, offsetof( PhysicsBehaviorModuleData, m_forwardFriction ) },
-		{ "LateralFriction",			parseFrictionPerSec,		NULL, offsetof( PhysicsBehaviorModuleData, m_lateralFriction ) },
-		{ "ZFriction",						parseFrictionPerSec,		NULL, offsetof( PhysicsBehaviorModuleData, m_ZFriction ) },
-		{ "AerodynamicFriction",	parseFrictionPerSec,		NULL, offsetof( PhysicsBehaviorModuleData, m_aerodynamicFriction ) },
+		{ "ForwardFriction",			parseFrictionPerSec,		nullptr, offsetof( PhysicsBehaviorModuleData, m_forwardFriction ) },
+		{ "LateralFriction",			parseFrictionPerSec,		nullptr, offsetof( PhysicsBehaviorModuleData, m_lateralFriction ) },
+		{ "ZFriction",						parseFrictionPerSec,		nullptr, offsetof( PhysicsBehaviorModuleData, m_ZFriction ) },
+		{ "AerodynamicFriction",	parseFrictionPerSec,		nullptr, offsetof( PhysicsBehaviorModuleData, m_aerodynamicFriction ) },
 
-		{ "CenterOfMassOffset",	INI::parseReal,		NULL, offsetof( PhysicsBehaviorModuleData, m_centerOfMassOffset ) },
-		{ "AllowBouncing",			INI::parseBool,		NULL, offsetof( PhysicsBehaviorModuleData, m_allowBouncing ) },
-		{ "AllowCollideForce",	INI::parseBool,		NULL, offsetof( PhysicsBehaviorModuleData, m_allowCollideForce ) },
-		{ "KillWhenRestingOnGround", INI::parseBool, NULL, offsetof( PhysicsBehaviorModuleData, m_killWhenRestingOnGround) },
+		{ "CenterOfMassOffset",	INI::parseReal,		nullptr, offsetof( PhysicsBehaviorModuleData, m_centerOfMassOffset ) },
+		{ "AllowBouncing",			INI::parseBool,		nullptr, offsetof( PhysicsBehaviorModuleData, m_allowBouncing ) },
+		{ "AllowCollideForce",	INI::parseBool,		nullptr, offsetof( PhysicsBehaviorModuleData, m_allowCollideForce ) },
+		{ "KillWhenRestingOnGround", INI::parseBool, nullptr, offsetof( PhysicsBehaviorModuleData, m_killWhenRestingOnGround) },
 
-		{ "MinFallHeightForDamage",			parseHeightToSpeed,		NULL, offsetof( PhysicsBehaviorModuleData, m_minFallSpeedForDamage) },
-		{ "FallHeightDamageFactor",			INI::parseReal,		NULL, offsetof( PhysicsBehaviorModuleData, m_fallHeightDamageFactor) },
-		{ "PitchRollYawFactor",			INI::parseReal,		NULL, offsetof( PhysicsBehaviorModuleData, m_pitchRollYawFactor) },
+		{ "MinFallHeightForDamage",			parseHeightToSpeed,		nullptr, offsetof( PhysicsBehaviorModuleData, m_minFallSpeedForDamage) },
+		{ "FallHeightDamageFactor",			INI::parseReal,		nullptr, offsetof( PhysicsBehaviorModuleData, m_fallHeightDamageFactor) },
+		{ "PitchRollYawFactor",			INI::parseReal,		nullptr, offsetof( PhysicsBehaviorModuleData, m_pitchRollYawFactor) },
 
-		{ "VehicleCrashesIntoBuildingWeaponTemplate", INI::parseWeaponTemplate, NULL, offsetof(PhysicsBehaviorModuleData, m_vehicleCrashesIntoBuildingWeaponTemplate) },
-		{ "VehicleCrashesIntoNonBuildingWeaponTemplate", INI::parseWeaponTemplate, NULL, offsetof(PhysicsBehaviorModuleData, m_vehicleCrashesIntoNonBuildingWeaponTemplate) },
+		{ "VehicleCrashesIntoBuildingWeaponTemplate", INI::parseWeaponTemplate, nullptr, offsetof(PhysicsBehaviorModuleData, m_vehicleCrashesIntoBuildingWeaponTemplate) },
+		{ "VehicleCrashesIntoNonBuildingWeaponTemplate", INI::parseWeaponTemplate, nullptr, offsetof(PhysicsBehaviorModuleData, m_vehicleCrashesIntoNonBuildingWeaponTemplate) },
 
-		{ 0, 0, 0, 0 }
+		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
 }
@@ -228,8 +227,8 @@ PhysicsBehavior::PhysicsBehavior( Thing *thing, const ModuleData* moduleData ) :
 	setAllowBouncing(getPhysicsBehaviorModuleData()->m_allowBouncing);
 	setAllowCollideForce(getPhysicsBehaviorModuleData()->m_allowCollideForce);
 
-	m_pui = NULL;
-	m_bounceSound = NULL;
+	m_pui = nullptr;
+	m_bounceSound = nullptr;
 
 #ifdef SLEEPY_PHYSICS
 	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
@@ -240,15 +239,15 @@ PhysicsBehavior::PhysicsBehavior( Thing *thing, const ModuleData* moduleData ) :
 static ProjectileUpdateInterface* getPui(Object* obj)
 {
 	if (!obj->isKindOf(KINDOF_PROJECTILE))
-		return NULL;
+		return nullptr;
 
-	ProjectileUpdateInterface* objPui = NULL;
+	ProjectileUpdateInterface* objPui = nullptr;
 	for (BehaviorModule** u = obj->getBehaviorModules(); *u; ++u)
 	{
-		if ((objPui = (*u)->getProjectileUpdateInterface()) != NULL)
+		if ((objPui = (*u)->getProjectileUpdateInterface()) != nullptr)
 			return objPui;
 	}
-	return NULL;
+	return nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -260,17 +259,12 @@ void PhysicsBehavior::onObjectCreated()
 //-------------------------------------------------------------------------------------------------
 PhysicsBehavior::~PhysicsBehavior()
 {
-	if (m_bounceSound)
-	{
-		m_bounceSound->deleteInstance();
-		m_bounceSound = NULL;
-	}
 }
 
 //-------------------------------------------------------------------------------------------------
 void PhysicsBehavior::setIgnoreCollisionsWith(const Object* obj)
 {
-	m_ignoreCollisionsWith = obj ? obj->getID() : INVALID_ID; 
+	m_ignoreCollisionsWith = obj ? obj->getID() : INVALID_ID;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -321,14 +315,18 @@ Real PhysicsBehavior::getZFriction() const
  */
 void PhysicsBehavior::applyForce( const Coord3D *force )
 {
-	DEBUG_ASSERTCRASH(!(_isnan(force->x) || _isnan(force->y) || _isnan(force->z)), ("PhysicsBehavior::applyForce force NAN!\n"));
-	if (_isnan(force->x) || _isnan(force->y) || _isnan(force->z)) {
+// TheSuperHackers @info helmutbuhler 06/05/2025 This debug mutates the code to become CRC incompatible
+#if defined(RTS_DEBUG) || !RETAIL_COMPATIBLE_CRC
+	DEBUG_ASSERTCRASH(!(std::isnan(force->x) || std::isnan(force->y) || std::isnan(force->z)), ("PhysicsBehavior::applyForce force NAN!"));
+#endif
+	if (std::isnan(force->x) || std::isnan(force->y) || std::isnan(force->z))
+	{
 		return;
 	}
 	// F = ma  -->  a = F/m  (divide force by mass)
 	Real mass = getMass();
 	Coord3D modForce = *force;
-	if (isMotive()) 
+	if (isMotive())
 	{
 		const Coord3D *dir = getObject()->getUnitDirectionVector2D();
 		// Only accept the lateral acceleration.
@@ -342,8 +340,8 @@ void PhysicsBehavior::applyForce( const Coord3D *force )
 	m_accel.y += modForce.y * massInv;
 	m_accel.z += modForce.z * massInv;
 
-	//DEBUG_ASSERTCRASH(!(_isnan(m_accel.x) || _isnan(m_accel.y) || _isnan(m_accel.z)), ("PhysicsBehavior::applyForce accel NAN!\n"));
-	//DEBUG_ASSERTCRASH(!(_isnan(m_vel.x) || _isnan(m_vel.y) || _isnan(m_vel.z)), ("PhysicsBehavior::applyForce vel NAN!\n"));
+	//DEBUG_ASSERTCRASH(!(std::isnan(m_accel.x) || std::isnan(m_accel.y) || std::isnan(m_accel.z)), ("PhysicsBehavior::applyForce accel NAN!"));
+	//DEBUG_ASSERTCRASH(!(std::isnan(m_vel.x) || std::isnan(m_vel.y) || std::isnan(m_vel.z)), ("PhysicsBehavior::applyForce vel NAN!"));
 	//DEBUG_ASSERTCRASH(fabs(force->z) < 3, ("unlikely z-force"));
 #ifdef SLEEPY_PHYSICS
 	if (getFlag(IS_IN_UPDATE))
@@ -366,7 +364,7 @@ void PhysicsBehavior::applyForce( const Coord3D *force )
 void PhysicsBehavior::applyShock( const Coord3D *force )
 {
 	Coord3D resistedForce = *force;
-	resistedForce.scale( 1.0f - min( 1.0f, max( 0.0f, getPhysicsBehaviorModuleData()->m_shockResistance ) ) );
+	resistedForce.scale( 1.0f - std::min( std::max( getPhysicsBehaviorModuleData()->m_shockResistance, 0.0f ), 1.0f ) );
 
 	// Apply the processed shock force to the object
 	applyForce(&resistedForce);
@@ -410,9 +408,9 @@ void PhysicsBehavior::applyRandomRotation()
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool PhysicsBehavior::isMotive() const 
-{ 
-	return m_motiveForceExpires > TheGameLogic->getFrame(); 
+Bool PhysicsBehavior::isMotive() const
+{
+	return m_motiveForceExpires > TheGameLogic->getFrame();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -451,11 +449,11 @@ void PhysicsBehavior::applyGravitationalForces()
 void PhysicsBehavior::applyFrictionalForces()
 {
 	//Are we a plane that is taxiing on a deck with a height offset?
-	Bool deckTaxiing = getObject()->testStatus( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) 
-										 && getObject()->getAI() 
-										 && getObject()->getAI()->getCurLocomotorSetType() == LOCOMOTORSET_TAXIING;
+	Bool deckTaxiing = getObject()->testStatus( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) &&
+										 getObject()->getAI() &&
+										 getObject()->getAI()->getCurLocomotorSetType() == LOCOMOTORSET_TAXIING;
 
-	if (getFlag(APPLY_FRICTION2D_WHEN_AIRBORNE) || !getObject()->isSignificantlyAboveTerrain() || deckTaxiing ) 
+	if (getFlag(APPLY_FRICTION2D_WHEN_AIRBORNE) || !getObject()->isSignificantlyAboveTerrain() || deckTaxiing )
 	{
 		applyYPRDamping(1.0f - DEFAULT_LATERAL_FRICTION);
 
@@ -516,7 +514,7 @@ Bool PhysicsBehavior::handleBounce(Real oldZ, Real newZ, Real groundZ, Coord3D* 
 		Real vz = getVelocity()->z;
 		if (oldZ > groundZ && vz < 0.0f)
 		{
-			desiredAccelZ = fabs(vz) * stiffness;
+			desiredAccelZ = WWMath::Fabs(vz) * stiffness;
 		}
 
 		bounceForce->x = 0.0f;
@@ -558,7 +556,7 @@ Bool PhysicsBehavior::handleBounce(Real oldZ, Real newZ, Real groundZ, Coord3D* 
 inline Bool isVerySmall3D(const Coord3D& v)
 {
 	const Real THRESH = 0.01f;
-	return (fabs(v.x) < THRESH && fabs(v.y) < THRESH && fabs(v.z) < THRESH);
+	return (WWMath::Fabs(v.x) < THRESH && WWMath::Fabs(v.y) < THRESH && WWMath::Fabs(v.z) < THRESH);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -568,23 +566,23 @@ inline Bool isZero3D(const Coord3D& v)
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::setPitchRate(Real pitch) 
-{ 
+void PhysicsBehavior::setPitchRate(Real pitch)
+{
 	m_pitchRate = pitch;
 	setFlag(HAS_PITCHROLLYAW, (m_pitchRate != 0.0f || m_rollRate != 0.0f || m_yawRate != 0.0f));
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::setRollRate(Real roll) 
-{ 
+void PhysicsBehavior::setRollRate(Real roll)
+{
 	m_rollRate = roll;
 	setFlag(HAS_PITCHROLLYAW, (m_pitchRate != 0.0f || m_rollRate != 0.0f || m_yawRate != 0.0f));
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::setYawRate(Real yaw) 
-{ 
-	m_yawRate = yaw; 
+void PhysicsBehavior::setYawRate(Real yaw)
+{
+	m_yawRate = yaw;
 	setFlag(HAS_PITCHROLLYAW, (m_pitchRate != 0.0f || m_rollRate != 0.0f || m_yawRate != 0.0f));
 }
 
@@ -598,22 +596,18 @@ void PhysicsBehavior::applyYPRDamping(Real factor)
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::setBounceSound(const AudioEventRTS* bounceSound) 
-{ 
+void PhysicsBehavior::setBounceSound(const AudioEventRTS* bounceSound)
+{
 	if (bounceSound)
 	{
-		if (m_bounceSound == NULL)
-			m_bounceSound = newInstance(DynamicAudioEventRTS);
+		if (m_bounceSound == nullptr)
+			m_bounceSound.Assign_No_Add_Ref(newInstance(DynamicAudioEventRTS));
 
-		m_bounceSound->m_event = *bounceSound; 
+		*m_bounceSound = *bounceSound;
 	}
 	else
 	{
-		if (m_bounceSound)
-		{
-			m_bounceSound->deleteInstance();
-			m_bounceSound = NULL;
-		}
+		m_bounceSound.Clear();
 	}
 }
 
@@ -661,16 +655,16 @@ UpdateSleepTime PhysicsBehavior::update()
 
 		// when vel gets tiny, just clamp to zero
 		const Real THRESH = 0.001f;
-		if (fabsf(m_vel.x) < THRESH) m_vel.x = 0.0f;
-		if (fabsf(m_vel.y) < THRESH) m_vel.y = 0.0f;
-		if (fabsf(m_vel.z) < THRESH) m_vel.z = 0.0f;
+		if (WWMath::Fabsf(m_vel.x) < THRESH) m_vel.x = 0.0f;
+		if (WWMath::Fabsf(m_vel.y) < THRESH) m_vel.y = 0.0f;
+		if (WWMath::Fabsf(m_vel.z) < THRESH) m_vel.z = 0.0f;
 
 		m_velMag = INVALID_VEL_MAG;
 
 		Real oldPosZ = mtx.Get_Z_Translation();
 
 		// integrate velocity into position
-		if (obj->testStatus(OBJECT_STATUS_BRAKING)) 
+		if (obj->testStatus(OBJECT_STATUS_BRAKING))
 		{
 			// Don't update position if the locomotor is braking.
 			if (!obj->isKindOf(KINDOF_PROJECTILE))
@@ -678,16 +672,17 @@ UpdateSleepTime PhysicsBehavior::update()
 				// Things other than projectiles don't cheat in z.  jba.
 				mtx.Adjust_Z_Translation(m_vel.z);
 			}
-		}	
-		else 
+		}
+		else
 		{
 			mtx.Adjust_X_Translation(m_vel.x);
 			mtx.Adjust_Y_Translation(m_vel.y);
 			mtx.Adjust_Z_Translation(m_vel.z);
 		}
 
-		if (_isnan(mtx.Get_X_Translation()) || _isnan(mtx.Get_Y_Translation()) ||
-			_isnan(mtx.Get_Z_Translation())) {
+		if (std::isnan(mtx.Get_X_Translation()) || std::isnan(mtx.Get_Y_Translation()) ||
+			std::isnan(mtx.Get_Z_Translation()))
+		{
 			DEBUG_CRASH(("Object position is NAN, deleting."));
 			TheGameLogic->destroyObject(obj);
 		}
@@ -695,10 +690,9 @@ UpdateSleepTime PhysicsBehavior::update()
 		// Check when to clear the stunned status
 		if (getIsStunned())
 		{
-			if ( (fabs(m_vel.x) < STUN_RELIEF_EPSILON && 
-				    fabs(m_vel.y) < STUN_RELIEF_EPSILON && 
-				    fabs(m_vel.z) < STUN_RELIEF_EPSILON)
-          ||
+			if ( (WWMath::Fabs(m_vel.x) < STUN_RELIEF_EPSILON &&
+				    WWMath::Fabs(m_vel.y) < STUN_RELIEF_EPSILON &&
+				    WWMath::Fabs(m_vel.z) < STUN_RELIEF_EPSILON) ||
            obj->isSignificantlyAboveTerrain() == FALSE )
 			{
 				setStunned(false);
@@ -712,7 +706,7 @@ UpdateSleepTime PhysicsBehavior::update()
 
 			/*
 				You may be tempted to do something like this:
-				
+
 					Real rollAngle = -mtx.Get_X_Rotation();
 					Real pitchAngle = mtx.Get_Y_Rotation();
 					Real yawAngle = mtx.Get_Z_Rotation();
@@ -720,7 +714,7 @@ UpdateSleepTime PhysicsBehavior::update()
 
 				You must resist this temptation, because your code will be wrong!
 
-				The problem is that you can't use these calls to later reconstruct 
+				The problem is that you can't use these calls to later reconstruct
 				the matrix... because doing such a thing is highly order-dependent,
 				and furthermore, you'd have to use Euler angles (Not the Get_?_Rotation
 				calls) to be able to reconstruct 'em, and that's too slow to do for
@@ -729,7 +723,7 @@ UpdateSleepTime PhysicsBehavior::update()
 				The one exception is that it is OK to use Get_Z_Rotation() to get
 				the yaw angle.
 			*/
-			
+
 			// only update the position if we are not HELD
 			// (otherwise, slowdeath sinking into ground won't work)
 			Real yawRateToUse = m_yawRate * d->m_pitchRollYawFactor;
@@ -743,8 +737,8 @@ UpdateSleepTime PhysicsBehavior::update()
 			if (offset != 0.0f)
 			{
 				Vector3 xvec = mtx.Get_X_Vector();
-				Real xy = sqrtf(sqr(xvec.X) + sqr(xvec.Y));
-				Real pitchAngle = atan2(xvec.Z, xy);
+				Real xy = WWMath::Sqrtf(sqr(xvec.X) + sqr(xvec.Y));
+				Real pitchAngle = WWMath::Atan2(xvec.Z, xy);
 				Real remainingAngle = (offset > 0) ? ((PI/2) - pitchAngle) : (-(PI/2) + pitchAngle);
 				Real s = Sin(remainingAngle);
 				pitchRateToUse *= s;
@@ -763,7 +757,7 @@ UpdateSleepTime PhysicsBehavior::update()
 		Real groundZ = TheTerrainLogic->getLayerHeight(mtx.Get_X_Translation(), mtx.Get_Y_Translation(), obj->getLayer());
 		if( obj->getStatusBits().test( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) )
 		{
-			groundZ += obj->getCarrierDeckHeight(); 
+			groundZ += obj->getCarrierDeckHeight();
 		}
 		gotBounceForce = handleBounce(oldPosZ, mtx.Get_Z_Translation(), groundZ, &bounceForce);
 
@@ -771,36 +765,36 @@ UpdateSleepTime PhysicsBehavior::update()
 		activeVelZ = m_vel.z;
 		if (mtx.Get_Z_Translation() <= groundZ)
 		{
-			// Note - when vehicles are going down a slope, they will maintain a small negative 
+			// Note - when vehicles are going down a slope, they will maintain a small negative
 			// z velocity as they go down.  So don't slam it to 0 if they aren't slamming into the
 			// ground.
 			Real dz = groundZ - mtx.Get_Z_Translation();  // Our excess z velocity.
 			m_vel.z += dz;							// Remove the excess z velocity.
 			if (m_vel.z > 0.0f)
-				m_vel.z = 0.0f;	
+				m_vel.z = 0.0f;
 
 			m_velMag = INVALID_VEL_MAG;
-			
+
 			mtx.Set_Z_Translation(groundZ);
 
 			// this flag is ALWAYS cleared once we hit the ground.
 			setFlag(ALLOW_TO_FALL, false);
 
-			// When a stunned object hits the ground the first time, chage it's model state from stunned flailing to just stunned.
+			// When a stunned object hits the ground the first time, change it's model state from stunned flailing to just stunned.
 			if (getFlag(IS_STUNNED))
 			{
 				obj->clearModelConditionState(MODELCONDITION_STUNNED_FLAILING);
 				obj->setModelConditionState(MODELCONDITION_STUNNED);
 			}
 		}
-		else if (mtx.Get_Z_Translation() > groundZ) 
+		else if (mtx.Get_Z_Translation() > groundZ)
 		{
 			if (getFlag(IS_IN_FREEFALL))
 			{
 				obj->setDisabled(DISABLED_FREEFALL);
 				obj->setModelConditionState(MODELCONDITION_FREEFALL);
 			}
-			else if (getFlag(STICK_TO_GROUND) && !getFlag(ALLOW_TO_FALL)) 
+			else if (getFlag(STICK_TO_GROUND) && !getFlag(ALLOW_TO_FALL))
 			{
 				mtx.Set_Z_Translation(groundZ);
 			}
@@ -819,11 +813,11 @@ UpdateSleepTime PhysicsBehavior::update()
 			// Set the result of the after bounce matrix as the object's final matrix
 			obj->setTransformMatrix(&afterBounceMatrix);
 		}
-		else 
+		else
 		{
 			obj->setTransformMatrix(&mtx);
 		}
-	} // if not held
+	}
 
 	// reset the acceleration for accumulation next frame
 	m_accel.zero();
@@ -839,9 +833,9 @@ UpdateSleepTime PhysicsBehavior::update()
 
 	Bool airborneAtEnd = obj->isAboveTerrain();
 
-	// it's not good enough to check for airborne being different between 
+	// it's not good enough to check for airborne being different between
 	// the start and end of this func... we have to compare since last frame,
-	// since (if we're held by a parachute, for instance) we might have been 
+	// since (if we're held by a parachute, for instance) we might have been
 	// moved by other bits of code!
 	if (getFlag(WAS_AIRBORNE_LAST_FRAME) && !airborneAtEnd && !getFlag(IMMUNE_TO_FALLING_DAMAGE))
 	{
@@ -852,7 +846,7 @@ UpdateSleepTime PhysicsBehavior::update()
 		Coord3D normal;
 		normal.x = normal.y = 0.0f;
 		normal.z = -1.0f;
-		obj->onCollide(NULL, obj->getPosition(), &normal);
+		obj->onCollide(nullptr, obj->getPosition(), &normal);
 
 		//
 		// don't bother trying to remember how far we've fallen; instead,
@@ -863,26 +857,26 @@ UpdateSleepTime PhysicsBehavior::update()
 		// even bother doing this check here.
 		//
 		Real netSpeed = -activeVelZ - d->m_minFallSpeedForDamage;
-		
-		if (netSpeed > 0.0f && m_pui == NULL)
+
+		if (netSpeed > 0.0f && m_pui == nullptr)
 		{
 			// only apply force if it's a pretty steep fall, so that things
 			// going down hills don't injure themselves (unless the hill is really steep)
 			const Real MIN_ANGLE_TAN = 3.0f;	//	roughly 71 degrees
 			const Real TINY_DELTA = 0.01f;
-			if ((fabs(m_vel.x) <= TINY_DELTA || fabs(activeVelZ / m_vel.x) >= MIN_ANGLE_TAN) && 
-				(fabs(m_vel.y) <= TINY_DELTA || fabs(activeVelZ / m_vel.y) >= MIN_ANGLE_TAN))
+			if ((WWMath::Fabs(m_vel.x) <= TINY_DELTA || WWMath::Fabs(activeVelZ / m_vel.x) >= MIN_ANGLE_TAN) &&
+				(WWMath::Fabs(m_vel.y) <= TINY_DELTA || WWMath::Fabs(activeVelZ / m_vel.y) >= MIN_ANGLE_TAN))
 			{
 				Real damageAmt = netSpeed * getMass() * d->m_fallHeightDamageFactor;
 
 				DamageInfo damageInfo;
 				damageInfo.in.m_damageType = DAMAGE_FALLING;
-				damageInfo.in.m_deathType = DEATH_SPLATTED;	
+				damageInfo.in.m_deathType = DEATH_SPLATTED;
 				damageInfo.in.m_sourceID = obj->getID();
-				damageInfo.in.m_amount = damageAmt;	
+				damageInfo.in.m_amount = damageAmt;
         damageInfo.in.m_shockWaveAmount = 0.0f;
 				obj->attemptDamage( &damageInfo );
-				//DEBUG_LOG(("Dealing %f (%f %f) points of falling damage to %s!\n",damageAmt,damageInfo.out.m_actualDamageDealt, damageInfo.out.m_actualDamageClipped,obj->getTemplate()->getName().str()));
+				//DEBUG_LOG(("Dealing %f (%f %f) points of falling damage to %s!",damageAmt,damageInfo.out.m_actualDamageDealt, damageInfo.out.m_actualDamageClipped,obj->getTemplate()->getName().str()));
 
 				// if this killed us, add SPLATTED to get a cool death.
 				if (obj->isEffectivelyDead())
@@ -927,14 +921,14 @@ UpdateSleepTime PhysicsBehavior::update()
 UpdateSleepTime PhysicsBehavior::calcSleepTime() const
 {
 #ifdef SLEEPY_PHYSICS
-	if (isZero3D(m_vel) 
-			&& isZero3D(m_accel)
-			&& !getFlag(HAS_PITCHROLLYAW)
-			&& !isMotive()
-			&& (getObject()->getLayer() == LAYER_GROUND && !getObject()->isAboveTerrain())
-			&& getCurrentOverlap() == INVALID_ID
-			&& getPreviousOverlap() == INVALID_ID
-			&& getFlag(UPDATE_EVER_RUN))
+	if (isZero3D(m_vel) &&
+			isZero3D(m_accel) &&
+			!getFlag(HAS_PITCHROLLYAW) &&
+			!isMotive() &&
+			(getObject()->getLayer() == LAYER_GROUND && !getObject()->isAboveTerrain()) &&
+			getCurrentOverlap() == INVALID_ID &&
+			getPreviousOverlap() == INVALID_ID &&
+			getFlag(UPDATE_EVER_RUN))
 	{
 		return UPDATE_SLEEP_FOREVER;
 	}
@@ -950,81 +944,97 @@ Real PhysicsBehavior::getVelocityMagnitude() const
 {
 	if (m_velMag == INVALID_VEL_MAG)
 	{
-		m_velMag = (Real)sqrtf( sqr(m_vel.x) + sqr(m_vel.y) + sqr(m_vel.z) );
+		m_velMag = (Real)WWMath::Sqrtf( sqr(m_vel.x) + sqr(m_vel.y) + sqr(m_vel.z) );
 	}
 	return m_velMag;
 }
 
 //-------------------------------------------------------------------------------------------------
 /**
- * Return the current velocity magnitude in the forward direction.  
+ * Return the current velocity magnitude in the forward direction.
  * If velocity is opposite facing vector, the returned value will be negative.
  */
 Real PhysicsBehavior::getForwardSpeed2D() const
 {
 	const Coord3D *dir = getObject()->getUnitDirectionVector2D();
-
 	Real vx = m_vel.x * dir->x;
 	Real vy = m_vel.y * dir->y;
-
 	Real dot = vx + vy;
 
-	Real speedSquared = vx*vx + vy*vy;
-//	DEBUG_ASSERTCRASH( speedSquared != 0, ("zero speedSquared will overflow sqrtf()!") );// lorenzen... sanity check
-	
-	Real speed = (Real)sqrtf( speedSquared );
+	if (useLegacyForwardSpeed())
+	{
+		Real speed = (Real)WWMath::Sqrtf( vx*vx + vy*vy );
+		if (dot >= 0.0f)
+			return speed;
+		return -speed;
+	}
 
-	if (dot >= 0.0f)
-		return speed;
-
-	return -speed;
+	// TheSuperHackers @bugfix xezon 30/07/2026 Now returns the dot product instead of +-sqrtf(vx*vx+vy*vy).
+	// The retail formula understates the forward speed by up to 1/sqrt(2) on diagonal headings, which made
+	// the Locomotor overshoot its goal speed there. The dot product is the true projection of the velocity
+	// onto the facing vector, so this now reports real distance per logic frame and can be used for distance
+	// and time calculations. The speeds the Locomotor commands are compensated to match, in LocomotorTemplate.
+	return dot;
 }
 
 //-------------------------------------------------------------------------------------------------
 /**
- * Return the current velocity magnitude in the forward direction.  
+ * Return the current velocity magnitude in the forward direction.
  * If velocity is opposite facing vector, the returned value will be negative.
  */
 Real PhysicsBehavior::getForwardSpeed3D() const
 {
 	Vector3 dir = getObject()->getTransformMatrix()->Get_X_Vector();
-
 	Real vx = m_vel.x * dir.X;
 	Real vy = m_vel.y * dir.Y;
 	Real vz = m_vel.z * dir.Z;
-
 	Real dot = vx + vy + vz;
 
-	Real speed = (Real)sqrtf( vx*vx + vy*vy + vz*vz );
+	if (useLegacyForwardSpeed())
+	{
+		Real speed = (Real)WWMath::Sqrtf( vx*vx + vy*vy + vz*vz );
+		if (dot >= 0.0f)
+			return speed;
+		return -speed;
+	}
 
-	if (dot >= 0.0f)
-		return speed;
-
-	return -speed;
+	// TheSuperHackers @bugfix xezon 30/07/2026 Now returns the dot product instead of
+	// +-sqrtf(vx*vx+vy*vy+vz*vz). See getForwardSpeed2D for the rationale.
+	return dot;
 }
+
+#if USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS()
+//-------------------------------------------------------------------------------------------------
+Bool PhysicsBehavior::useLegacyForwardSpeedInCinematics()
+{
+	// TheSuperHackers @info The retail speeds are kept for the duration of a cinematic, because
+	// legacy missions time their cinematics against them.
+	return TheScriptEngine->isLetterBoxActive();
+}
+#endif
 
 //-------------------------------------------------------------------------------------------------
 Bool PhysicsBehavior::isCurrentlyOverlapped(Object *obj) const
-{ 
-	return obj != NULL && obj->getID() == m_currentOverlap;
+{
+	return obj != nullptr && obj->getID() == m_currentOverlap;
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool PhysicsBehavior::wasPreviouslyOverlapped(Object *obj) const
-{ 
-	return obj != NULL && obj->getID() == m_previousOverlap;
+{
+	return obj != nullptr && obj->getID() == m_previousOverlap;
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::scrubVelocityZ( Real desiredVelocity ) 
-{ 	 
-	if (fabs(desiredVelocity) < 0.001f) 
+void PhysicsBehavior::scrubVelocityZ( Real desiredVelocity )
+{
+	if (WWMath::Fabs(desiredVelocity) < 0.001f)
 	{
-		m_vel.z = 0; 
-	} 
-	else 
+		m_vel.z = 0;
+	}
+	else
 	{
-		if ((desiredVelocity < 0 && m_vel.z < desiredVelocity) || (desiredVelocity > 0 && m_vel.z > desiredVelocity)) 
+		if ((desiredVelocity < 0 && m_vel.z < desiredVelocity) || (desiredVelocity > 0 && m_vel.z > desiredVelocity))
 		{
 			m_vel.z = desiredVelocity;
 		}
@@ -1033,30 +1043,30 @@ void PhysicsBehavior::scrubVelocityZ( Real desiredVelocity )
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::scrubVelocity2D( Real desiredVelocity ) 
-{ 	 
-	if (desiredVelocity < 0.001f) 
+void PhysicsBehavior::scrubVelocity2D( Real desiredVelocity )
+{
+	if (desiredVelocity < 0.001f)
 	{
-		m_vel.x = 0; 
+		m_vel.x = 0;
 		m_vel.y = 0;
-	} 
-	else 
+	}
+	else
 	{
-		Real curVelocity = sqrtf(m_vel.x*m_vel.x + m_vel.y*m_vel.y);
-		if (desiredVelocity > curVelocity) 
+		Real curVelocity = WWMath::Sqrtf(m_vel.x*m_vel.x + m_vel.y*m_vel.y);
+		if (desiredVelocity > curVelocity)
 		{
 			return;
 		}
 		desiredVelocity /= curVelocity;
 		m_vel.x *= desiredVelocity;
-		m_vel.y *= desiredVelocity;	 
+		m_vel.y *= desiredVelocity;
 	}
 	m_velMag = INVALID_VEL_MAG;
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::addOverlap(Object *obj) 
-{ 
+void PhysicsBehavior::addOverlap(Object *obj)
+{
 	if (obj && !isCurrentlyOverlapped(obj))
 	{
 		m_currentOverlap = obj->getID();
@@ -1066,16 +1076,18 @@ void PhysicsBehavior::addOverlap(Object *obj)
 //-------------------------------------------------------------------------------------------------
 void PhysicsBehavior::transferVelocityTo(PhysicsBehavior* that) const
 {
-	if (that != NULL)
-		that->m_vel.add(&m_vel);
-	that->m_velMag = INVALID_VEL_MAG;
+	if (that != nullptr)
+	{
+		that->m_vel.add(m_vel);
+		that->m_velMag = INVALID_VEL_MAG;
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::addVelocityTo( const Coord3D *vel) 
+void PhysicsBehavior::addVelocityTo( const Coord3D *vel)
 {
-	if (vel != NULL)
-		m_vel.add( vel );
+	if (vel != nullptr)
+		m_vel.add( *vel );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1094,7 +1106,7 @@ void PhysicsBehavior::setAngles( Real yaw, Real pitch, Real roll )
 }
 
 //-------------------------------------------------------------------------------------------------
-Real PhysicsBehavior::getMass() const 
+Real PhysicsBehavior::getMass() const
 {
 	Real mass = m_mass;
 	ContainModuleInterface* contain = getObject()->getContain();
@@ -1119,13 +1131,13 @@ void PhysicsBehavior::doBounceSound(const Coord3D& prevPos)
 	const Real NORMAL_MASS	= 50.0f;
 
 	// get the per-unit sound for the collision which was stuffed in on Object creation.
-	AudioEventRTS collisionSound = m_bounceSound->m_event;
+	AudioEventRTS collisionSound = *m_bounceSound.Peek();
 
 //Real vel = fabs(getVelocity()->z);
 // can't use velocity, because it's already been updated this frame, and will be zero... (srj)
-	Real vel = fabs(prevPos.z - getObject()->getPosition()->z);
+	Real vel = WWMath::Fabs(prevPos.z - getObject()->getPosition()->z);
 
-	Real mass = fabs(getMass());
+	Real mass = WWMath::Fabs(getMass());
 	if (vel > NORMAL_VEL_Z) {
 		vel = NORMAL_VEL_Z;
 	}
@@ -1152,9 +1164,9 @@ void PhysicsBehavior::doBounceSound(const Coord3D& prevPos)
 }
 
 //-------------------------------------------------------------------------------------------------
-/** 
+/**
  * Resolve the collision between getObject() and other by computing
- * the amount the objects have overlapd, and applying proportional forces to 
+ * the amount the objects have overlapd, and applying proportional forces to
  * push them apart.
  * Note that this call only applies forces to our object, not to "other".  Since the
  * forces should be equal and opposite, this could be optimized.
@@ -1165,7 +1177,7 @@ void PhysicsBehavior::doBounceSound(const Coord3D& prevPos)
 void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3D *normal )
 {
 	//USE_PERF_TIMER(PhysicsBehavioronCollide)
-	if (m_pui != NULL)
+	if (m_pui != nullptr)
 	{
 		// projectiles always get a chance to handle their own collisions, and not go thru here
 		if (m_pui->projectileHandleCollision(other))
@@ -1177,7 +1189,7 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 	Object* objContainedBy = obj->getContainedBy();
 
 	// Note that other == null means "collide with ground"
-	if (other == NULL)
+	if (other == nullptr)
 	{
 		// if we are in a container, tell the container we collided with the ground.
 		// (handy for parachutes.)
@@ -1202,9 +1214,9 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 		return;
 	}
 
-	// ignore collisions with our "ignore" thingie, if any (and vice versa)
+	// ignore collisions with our "ignore" thingy, if any (and vice versa)
 	AIUpdateInterface* ai = obj->getAIUpdateInterface();
-	if (ai != NULL  && ai->getIgnoredObstacleID() == other->getID())
+	if (ai != nullptr  && ai->getIgnoredObstacleID() == other->getID())
 	{
 /// @todo srj -- what the hell is this code doing here? ack!
 		//Before we return, check for a very special case of an infantry colliding with an unmanned vehicle.
@@ -1218,7 +1230,7 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 			//We need to be able to test whether an object on a team has been captured, so set here that this object
 			//was captured.
 			other->setCaptured(true);
-			
+
 			other->defect( obj->getTeam(), 0 );
 			//other->setTeam( obj->getTeam() );
 
@@ -1232,7 +1244,7 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 	}
 
 	AIUpdateInterface* aiOther = other->getAIUpdateInterface();
-	if (aiOther != NULL  && aiOther->getIgnoredObstacleID() == obj->getID())
+	if (aiOther != nullptr  && aiOther->getIgnoredObstacleID() == obj->getID())
 	{
 		return;
 	}
@@ -1276,7 +1288,7 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 	if (immobile)
 		mass = 999999.0f;
 
-	if (ai) 
+	if (ai)
 	{
 		// AI objects move under their own initiative, not by getting bounced.  jba.
 		// unless they are dead & colliding with something immobile. (srj)
@@ -1284,7 +1296,7 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 		if (!((obj->isEffectivelyDead() || obj->testStatus(OBJECT_STATUS_PARACHUTING)) && otherImmobile))
 		{
 			Bool doForce = ai->processCollision(this, other);
-			if (!doForce) 
+			if (!doForce)
 				return;
 		}
 
@@ -1321,11 +1333,11 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 		// We don't overlap at all.  How did we get here?
 		return;
 	}
-	
-	
+
+
 	m_lastCollidee = other->getID();
 
-	Real dist = sqrtf(distSqr);
+	Real dist = WWMath::Sqrtf(distSqr);
 	Real overlap = usRadius + themRadius - dist;
 
 	// if objects are coincident, dist is zero, so force would be infinite -- clearly
@@ -1344,9 +1356,9 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 				// don't let us intersect buildings. cheat. applying a force won't work
 				// cuz we are usually braking. jam it.
 				Object* objToBounce = obj;
-				while (objToBounce->getContainedBy() != NULL)
+				while (objToBounce->getContainedBy() != nullptr)
 					objToBounce = objToBounce->getContainedBy();
-				
+
 				Real bounceOutDist = usRadius * 0.1f;
 				Coord3D tmp = *objToBounce->getPosition();
 				tmp.x -= bounceOutDist * delta.x / dist;
@@ -1367,15 +1379,15 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 			if (stiffness < MIN_STIFF) stiffness = MIN_STIFF;
 			if (stiffness > MAX_STIFF) stiffness = MAX_STIFF;
 			// huh huh, he said "stiff"
-			
+
 			Real mag = getVelocityMagnitude();
 			const Real MINBOUNCESPEED = 1.0f/(LOGICFRAMES_PER_SECOND*5.0f);
-			if (mag < MINBOUNCESPEED) 
+			if (mag < MINBOUNCESPEED)
 				mag = MINBOUNCESPEED;
 			factor = -mag * getMass() * stiffness;
-			
+
 			// if we are moving down, we may want to blow ourselves into smithereens....
-			if (delta.z < 0.0f && 
+			if (delta.z < 0.0f &&
 					obj->getPosition()->z >= TheGlobalData->m_defaultStructureRubbleHeight)
 			{
 				if (other->isKindOf(KINDOF_STRUCTURE))
@@ -1383,7 +1395,26 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 					// fall into a building. if a vehicle, blow up. then destroy ourself (not die), regardless.
 					if (obj->isKindOf(KINDOF_VEHICLE))
 					{
+#if RETAIL_COMPATIBLE_CRC
 						TheWeaponStore->createAndFireTempWeapon(getPhysicsBehaviorModuleData()->m_vehicleCrashesIntoBuildingWeaponTemplate, obj, obj->getPosition());
+#else
+						// TheSuperHackers @bugfix Stubbjax 17/05/2026 Prevent building collisions from dealing collateral damage to other objects.
+						const WeaponTemplate* weaponTemplate = getPhysicsBehaviorModuleData()->m_vehicleCrashesIntoBuildingWeaponTemplate;
+						if (weaponTemplate != nullptr)
+						{
+							WeaponBonus nullBonus;
+
+							DamageInfo damageInfo;
+							damageInfo.in.m_damageType = weaponTemplate->getDamageType();
+							damageInfo.in.m_deathType = weaponTemplate->getDeathType();
+							damageInfo.in.m_sourceID = obj->getID();
+							damageInfo.in.m_sourcePlayerMask = obj->getControllingPlayer() ? obj->getControllingPlayer()->getPlayerMask() : 0;
+							damageInfo.in.m_amount = weaponTemplate->getPrimaryDamage(nullBonus);
+
+							other->attemptDamage(&damageInfo);
+							FXList::doFXObj(weaponTemplate->getFireFX(obj->getVeterancyLevel()), obj);
+						}
+#endif
 					}
 					TheGameLogic->destroyObject(obj);
 					return;
@@ -1393,23 +1424,42 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 					// fall into a nonbuilding -- whatever. if we're a vehicle, quietly do a little damage.
 					if (obj->isKindOf(KINDOF_VEHICLE))
 					{
+#if RETAIL_COMPATIBLE_CRC
 						TheWeaponStore->createAndFireTempWeapon(getPhysicsBehaviorModuleData()->m_vehicleCrashesIntoNonBuildingWeaponTemplate, obj, obj->getPosition());
+#else
+						// TheSuperHackers @bugfix Stubbjax 19/04/2026 Prevent non-building collisions from repeatedly dealing collateral damage to other objects.
+						const WeaponTemplate* weaponTemplate = getPhysicsBehaviorModuleData()->m_vehicleCrashesIntoNonBuildingWeaponTemplate;
+						if (weaponTemplate != nullptr)
+						{
+							WeaponBonus nullBonus;
+
+							DamageInfo damageInfo;
+							damageInfo.in.m_damageType = weaponTemplate->getDamageType();
+							damageInfo.in.m_deathType = weaponTemplate->getDeathType();
+							damageInfo.in.m_sourceID = obj->getID();
+							damageInfo.in.m_sourcePlayerMask = obj->getControllingPlayer() ? obj->getControllingPlayer()->getPlayerMask() : 0;
+							damageInfo.in.m_amount = weaponTemplate->getPrimaryDamage(nullBonus);
+
+							other->attemptDamage(&damageInfo);
+							FXList::doFXObj(weaponTemplate->getFireFX(obj->getVeterancyLevel()), obj);
+						}
+#endif
 					}
 				}
 			}
 
 			// nuke the velocity. why? very simple: we want to ignore the previous vel in favor of
 			// this. in theory, we could be clever and calculate the right force to apply to achieve this,
-			// but then if we were still colliding next frame, we'd get a sudden 'aceleration' of bounce
+			// but then if we were still colliding next frame, we'd get a sudden 'acceleration' of bounce
 			// that would look freakish. so cheat.
 			m_vel.x = 0;
-			m_vel.y = 0;	 
-			m_vel.z = 0;	 
+			m_vel.y = 0;
+			m_vel.z = 0;
 			m_velMag = INVALID_VEL_MAG;
 		}
 		else
 		{
-			if (overlap > 5.0f) 
+			if (overlap > 5.0f)
 				overlap = 5.0f;
 			factor = -overlap;
 		}
@@ -1417,7 +1467,7 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 		force.x = factor * delta.x / dist;
 		force.y = factor * delta.y / dist;
 		force.z = factor * delta.z / dist;	// will be zero for 2d case.
-		DEBUG_ASSERTCRASH(!(_isnan(force.x) || _isnan(force.y) || _isnan(force.z)), ("PhysicsBehavior::onCollide force NAN!\n"));
+		DEBUG_ASSERTCRASH(!(std::isnan(force.x) || std::isnan(force.y) || std::isnan(force.z)), ("PhysicsBehavior::onCollide force NAN!"));
 
 		applyForce( &force );
 	}
@@ -1428,7 +1478,7 @@ static Bool perpsLogicallyEqual( Real perpOne, Real perpTwo )
 {
 	// Equality with a wiggle fudge.
   const Real PERP_RANGE = 0.15f;
-	return fabs( perpOne - perpTwo ) <= PERP_RANGE;
+	return WWMath::Fabs( perpOne - perpTwo ) <= PERP_RANGE;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1447,7 +1497,7 @@ static Bool perpsLogicallyEqual( Real perpOne, Real perpTwo )
 //-------------------------------------------------------------------------------------------------
 Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 {
-	//This is the most Supreme Truth... that unless I am moving right now, I may not crush anyhing!
+	//This is the most Supreme Truth... that unless I am moving right now, I may not crush anything!
 	if ( isVerySmall3D( *getVelocity() ) )
 		return false;
 
@@ -1462,7 +1512,7 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 	if( selfCrushingOther && selfBeingCrushed )
 	{
 		//Is it possible to crush and be crushed at the same time?
-		DEBUG_CRASH( ("%s (Crusher:%d, Crushable:%d) is attempting to crush %s (Crusher:%d, Crushable:%d) but it is reciprocating -- shouldn't be possible!", 
+		DEBUG_CRASH( ("%s (Crusher:%d, Crushable:%d) is attempting to crush %s (Crusher:%d, Crushable:%d) but it is reciprocating -- shouldn't be possible!",
 			crusherMe->getTemplate()->getName().str(), crusherMe->getCrusherLevel(), crusherMe->getCrushableLevel(),
 			crusheeOther->getTemplate()->getName().str(), crusheeOther->getCrusherLevel(), crusheeOther->getCrushableLevel() ) );
 		return false;
@@ -1477,7 +1527,7 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 
 	// grab physics modules if there
 	PhysicsBehavior *crusherPhysics = this;
-	if( crusherPhysics == NULL )
+	if( crusherPhysics == nullptr )
 	{
 		return false;
 	}
@@ -1530,7 +1580,7 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 			// Degenerate case; there is only one point to consider.
 			if( frontCrushed )
 				crushTarget = BACK_END_CRUSH;
-			else 
+			else
 				crushTarget = FRONT_END_CRUSH;
 		}
 		else
@@ -1606,8 +1656,8 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 			// Now find the shortest.  Use the straightline distance to crush point as tie breaker
 			if( (frontPerpLength <= centerPerpLength)  && (frontPerpLength <= backPerpLength) )
 			{
-				if( perpsLogicallyEqual(frontPerpLength, centerPerpLength) 
-					|| perpsLogicallyEqual(frontPerpLength, backPerpLength) 
+				if( perpsLogicallyEqual(frontPerpLength, centerPerpLength) ||
+					perpsLogicallyEqual(frontPerpLength, backPerpLength)
 					)
 				{
 					Real frontVectorLength = frontVector.length();
@@ -1635,8 +1685,8 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 			}
 			else if( (backPerpLength <= centerPerpLength)  && (backPerpLength <= frontPerpLength) )
 			{
-				if( perpsLogicallyEqual(backPerpLength, centerPerpLength) 
-					|| perpsLogicallyEqual(backPerpLength, frontPerpLength) 
+				if( perpsLogicallyEqual(backPerpLength, centerPerpLength) ||
+					perpsLogicallyEqual(backPerpLength, frontPerpLength)
 					)
 				{
 					Real backVectorLength = backVector.length();
@@ -1664,8 +1714,8 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 			}
 			else // centerperp is shortest
 			{
-				if( perpsLogicallyEqual(centerPerpLength, backPerpLength)
-					|| perpsLogicallyEqual(centerPerpLength, frontPerpLength) 
+				if( perpsLogicallyEqual(centerPerpLength, backPerpLength) ||
+					perpsLogicallyEqual(centerPerpLength, frontPerpLength)
 					)
 				{
 					Real centerVectorLength = centerVector.length();
@@ -1718,7 +1768,7 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 		}
 		else if( crushTarget == FRONT_END_CRUSH )
 		{
-			// Check the front point.  
+			// Check the front point.
 			comparisonCoord = *crusheePos;
 			comparisonCoord.x += crushPointOffset.x;
 			comparisonCoord.y += crushPointOffset.y;
@@ -1766,7 +1816,7 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 			crusheeOther->attemptDamage( &damageInfo );
 		}
 
-	} // if crushable
+	}
 
 	return true;
 }
@@ -1774,10 +1824,10 @@ Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
 // ------------------------------------------------------------------------------------------------
 /** Test whether unit needs to die because of being on illegal cell, upside down, outside legal bounds **/
 // ------------------------------------------------------------------------------------------------
-void PhysicsBehavior::testStunnedUnitForDestruction(void)
+void PhysicsBehavior::testStunnedUnitForDestruction()
 {
 	// Only do test if unit is stunned
-	if (!getFlag(IS_STUNNED)) 
+	if (!getFlag(IS_STUNNED))
 		return;
 
 	// Grab the object
@@ -1785,14 +1835,14 @@ void PhysicsBehavior::testStunnedUnitForDestruction(void)
 	const Coord3D *pos = obj->getPosition();
 
 	// If a stunned object is upside down when it hits the ground, kill it
-	if(obj->getTransformMatrix()->Get_Z_Vector().Z < 0.0f) 
+	if(obj->getTransformMatrix()->Get_Z_Vector().Z < 0.0f)
 	{
 		obj->kill();
 		return;
 	}
 
 	// Check if unit has exited playable area. If so, kill it
-  if (obj->isOffMap()) 
+  if (obj->isOffMap())
 	{
      obj->kill();
 		 return;
@@ -1807,11 +1857,11 @@ void PhysicsBehavior::testStunnedUnitForDestruction(void)
 	{
 		obj->kill();
 		return;
-	} 
+	}
 
 	// Check for object being stuck on water. If so kill it
 	if (TheTerrainLogic->isUnderwater(pos->x, pos->y) && !aiInt->hasLocomotorForSurface(LOCOMOTORSURFACE_WATER))
-	{	
+	{
 		obj->kill();
 		return;
 	}
@@ -1826,7 +1876,7 @@ void PhysicsBehavior::crc( Xfer *xfer )
 	// extend base class
 	UpdateModule::crc( xfer );
 
-}  // end crc
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
@@ -1849,7 +1899,7 @@ void PhysicsBehavior::xfer( Xfer *xfer )
 
 	// roll rate
 	xfer->xferReal( &m_rollRate );
-	
+
 	// pitch rate
 	xfer->xferReal( &m_pitchRate );
 
@@ -1906,15 +1956,15 @@ void PhysicsBehavior::xfer( Xfer *xfer )
 	// mag of current vel
 	xfer->xferReal( &m_velMag );
 
-}  // end xfer
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void PhysicsBehavior::loadPostProcess( void )
+void PhysicsBehavior::loadPostProcess()
 {
 
 	// extend base class
 	UpdateModule::loadPostProcess();
 
-}  // end loadPostProcess
+}

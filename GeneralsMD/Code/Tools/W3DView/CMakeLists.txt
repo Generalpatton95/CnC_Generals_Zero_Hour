@@ -1,0 +1,26 @@
+add_executable(z_w3dview WIN32)
+
+set_target_file_info(z_w3dview
+    OUTPUT_NAME W3DViewZH
+    OUTPUT_SUFFIX
+    DESCRIPTION "W3D Viewer"
+    RC_FILE ${CMAKE_SOURCE_DIR}/Core/Tools/W3DView/W3DView.rc
+)
+
+target_link_libraries(z_w3dview PRIVATE
+    core_wwstub # avoid linking GameEngine
+    corei_w3dview # this interface gets the source files for the tool
+    d3d8lib
+    imm32
+    deps_miles
+    Version
+    vfw32
+    winmm
+    z_wwaudio
+    z_wwvegas
+    zi_always
+)
+
+if(WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows")
+    target_compile_definitions(z_w3dview PRIVATE _AFXDLL)
+endif()

@@ -28,23 +28,25 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "Common/Xfer.h"
 #include "GameLogic/Module/UndeadBody.h"
 
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/SlowDeathBehavior.h"
 
+#include <Utility/algorithm_adapter.h>
+
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 
 //-------------------------------------------------------------------------------------------------
-void UndeadBodyModuleData::buildFieldParse(MultiIniFieldParse& p) 
+void UndeadBodyModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
   ActiveBodyModuleData::buildFieldParse(p);
-	static const FieldParse dataFieldParse[] = 
+	static const FieldParse dataFieldParse[] =
 	{
-		{ "SecondLifeMaxHealth",			INI::parseReal,	NULL,		offsetof( UndeadBodyModuleData, m_secondLifeMaxHealth ) },
-		{ 0, 0, 0, 0 }
+		{ "SecondLifeMaxHealth",			INI::parseReal,	nullptr,		offsetof( UndeadBodyModuleData, m_secondLifeMaxHealth ) },
+		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
 }
@@ -58,7 +60,7 @@ UndeadBodyModuleData::UndeadBodyModuleData()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-UndeadBody::UndeadBody( Thing *thing, const ModuleData* moduleData ) 
+UndeadBody::UndeadBody( Thing *thing, const ModuleData* moduleData )
 						 : ActiveBody( thing, moduleData )
 {
 	m_isSecondLife = FALSE;
@@ -66,7 +68,7 @@ UndeadBody::UndeadBody( Thing *thing, const ModuleData* moduleData )
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-UndeadBody::~UndeadBody( void )
+UndeadBody::~UndeadBody()
 {
 
 }
@@ -79,13 +81,18 @@ void UndeadBody::attemptDamage( DamageInfo *damageInfo )
 	// remaining, then go ahead and take it.
 	Bool shouldStartSecondLife = FALSE;
 
-	if( damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE  
-			&& !m_isSecondLife
-			&& damageInfo->in.m_amount >= getHealth()
-			&& IsHealthDamagingDamage(damageInfo->in.m_damageType)
+	if( damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE &&
+			!m_isSecondLife &&
+#if RETAIL_COMPATIBLE_CRC || PRESERVE_PREMATURE_BATTLE_BUS_DEATH
+			damageInfo->in.m_amount >= getHealth() &&
+#else
+			// TheSuperHackers @bugfix Stubbjax 20/09/2025 Battle Buses now correctly apply damage modifiers when calculating lethal damage
+			estimateDamage(damageInfo->in) >= getHealth() &&
+#endif
+			IsHealthDamagingDamage(damageInfo->in.m_damageType)
 			)
 	{
-		damageInfo->in.m_amount = min( damageInfo->in.m_amount, getHealth() - 1 );
+		damageInfo->in.m_amount = std::min( getHealth() - 1, damageInfo->in.m_amount );
 		shouldStartSecondLife = TRUE;
 	}
 
@@ -113,10 +120,11 @@ void UndeadBody::startSecondLife(DamageInfo *damageInfo)
 
 	// Fire the Slow Death module.  The fact that this is not the result of an onDie will cause the special behavior
 	Int total = 0;
-	for( BehaviorModule** update = getObject()->getBehaviorModules(); *update; ++update )
+	BehaviorModule** update = getObject()->getBehaviorModules();
+	for( ; *update; ++update )
 	{
 		SlowDeathBehaviorInterface* sdu = (*update)->getSlowDeathBehaviorInterface();
-		if (sdu != NULL  && sdu->isDieApplicable(damageInfo) )
+		if (sdu != nullptr  && sdu->isDieApplicable(damageInfo) )
 		{
 			total += sdu->getProbabilityModifier( damageInfo );
 		}
@@ -130,7 +138,7 @@ void UndeadBody::startSecondLife(DamageInfo *damageInfo)
 	for( update = getObject()->getBehaviorModules(); *update; ++update)
 	{
 		SlowDeathBehaviorInterface* sdu = (*update)->getSlowDeathBehaviorInterface();
-		if (sdu != NULL && sdu->isDieApplicable(damageInfo))
+		if (sdu != nullptr && sdu->isDieApplicable(damageInfo))
 		{
 			roll -= sdu->getProbabilityModifier( damageInfo );
 			if (roll <= 0)
@@ -153,7 +161,7 @@ void UndeadBody::crc( Xfer *xfer )
 	// extend base class
 	ActiveBody::crc( xfer );
 
-}  // end crc
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
@@ -173,15 +181,15 @@ void UndeadBody::xfer( Xfer *xfer )
 
 	xfer->xferBool(&m_isSecondLife);
 
-}  // end xfer
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void UndeadBody::loadPostProcess( void )
+void UndeadBody::loadPostProcess()
 {
 
 	// extend base class
 	ActiveBody::loadPostProcess();
 
-}  // end loadPostProcess
+}

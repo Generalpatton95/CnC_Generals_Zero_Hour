@@ -30,16 +30,14 @@
 
 #pragma once
 
-#ifndef _PREORDER_CREATE_H_
-#define _PREORDER_CREATE_H_
-
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "GameLogic/Module/CreateModule.h"
 
 class Thing;
 
 //-------------------------------------------------------------------------------------------------
-/** PreorderCreate */
+/** PreorderCreate
+	* TheSuperHackers @info Preorder is no longer supported. This module remains because the game data still uses it. */
 //-------------------------------------------------------------------------------------------------
 class PreorderCreate : public CreateModule
 {
@@ -52,11 +50,9 @@ public:
 	PreorderCreate( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
-	virtual void onCreate( void );
-	virtual void onBuildComplete( void );
+	virtual void onCreate() override;
+	virtual void onBuildComplete() override;
 
 protected:
 
 };
-
-#endif // _PREORDER_CREATE_H_

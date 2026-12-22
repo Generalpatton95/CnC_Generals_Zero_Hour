@@ -34,14 +34,11 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/DynamicShroudClearingRangeUpdate.h"
 
+#include <Utility/algorithm_adapter.h>
 
 
 
-#ifdef _INTERNAL
-// for occasional debugging...
-//#pragma optimize("", off)
-//#pragma MESSAGE("************************************** WARNING, optimization disabled for debugging purposes")
-#endif
+
 
 //-------------------------------------------------------------------------------------------------
 DynamicShroudClearingRangeUpdateModuleData::DynamicShroudClearingRangeUpdateModuleData()
@@ -58,33 +55,33 @@ DynamicShroudClearingRangeUpdateModuleData::DynamicShroudClearingRangeUpdateModu
 }
 
 //-------------------------------------------------------------------------------------------------
-/*static*/ void DynamicShroudClearingRangeUpdateModuleData::buildFieldParse(MultiIniFieldParse& p) 
+/*static*/ void DynamicShroudClearingRangeUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
   UpdateModuleData::buildFieldParse(p);
 
-	static const FieldParse dataFieldParse[] = 
+	static const FieldParse dataFieldParse[] =
 	{
-		{ "ChangeInterval",			INI::parseDurationUnsignedInt,	NULL, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_changeInterval ) },
-		{ "GrowInterval",			INI::parseDurationUnsignedInt,	NULL, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_growInterval ) },
-		{ "ShrinkDelay",				INI::parseDurationUnsignedInt,	NULL, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_shrinkDelay ) },
-		{ "ShrinkTime",					INI::parseDurationUnsignedInt,	NULL, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_shrinkTime ) },
-		{ "GrowDelay",					INI::parseDurationUnsignedInt,	NULL, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_growDelay ) },
-		{ "GrowTime",						INI::parseDurationUnsignedInt,	NULL, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_growTime ) },
-		{ "FinalVision",				INI::parseReal,									NULL, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_finalVision ) },
-		{ "GridDecalTemplate", RadiusDecalTemplate::parseRadiusDecalTemplate, NULL, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_gridDecalTemplate ) },
-		{ 0, 0, 0, 0 }
+		{ "ChangeInterval",			INI::parseDurationUnsignedInt,	nullptr, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_changeInterval ) },
+		{ "GrowInterval",			INI::parseDurationUnsignedInt,	nullptr, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_growInterval ) },
+		{ "ShrinkDelay",				INI::parseDurationUnsignedInt,	nullptr, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_shrinkDelay ) },
+		{ "ShrinkTime",					INI::parseDurationUnsignedInt,	nullptr, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_shrinkTime ) },
+		{ "GrowDelay",					INI::parseDurationUnsignedInt,	nullptr, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_growDelay ) },
+		{ "GrowTime",						INI::parseDurationUnsignedInt,	nullptr, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_growTime ) },
+		{ "FinalVision",				INI::parseReal,									nullptr, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_finalVision ) },
+		{ "GridDecalTemplate", RadiusDecalTemplate::parseRadiusDecalTemplate, nullptr, offsetof( DynamicShroudClearingRangeUpdateModuleData, m_gridDecalTemplate ) },
+		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
 }
 
 //-------------------------------------------------------------------------------------------------
-//                                                                                                 
-//  doneForeverFrame                                                                               
-//  o                |                                     shrinkdelay                    |        
-//  |<-----------------------------------stateCountDown---------------------------------->|        
-//  |  shrinktime    |                                     |   growtime  |   growdelay    |        
-//  |                shrinkStartDeadline                   sustain       growStartDeadline|        
-//                                                                                                 
+//
+//  doneForeverFrame
+//  o                |                                     shrinkdelay                    |
+//  |<-----------------------------------stateCountDown---------------------------------->|
+//  |  shrinktime    |                                     |   growtime  |   growdelay    |
+//  |                shrinkStartDeadline                   sustain       growStartDeadline|
+//
 //-------------------------------------------------------------------------------------------------
 DynamicShroudClearingRangeUpdate::DynamicShroudClearingRangeUpdate( Thing *thing, const ModuleData* moduleData ) : UpdateModule( thing, moduleData )
 {
@@ -96,7 +93,7 @@ DynamicShroudClearingRangeUpdate::DynamicShroudClearingRangeUpdate( Thing *thing
 
 
 	m_stateCountDown = md->m_shrinkDelay + md->m_shrinkTime;// total time
-	m_totalFrames = max(1,m_stateCountDown);
+	m_totalFrames = std::max(m_stateCountDown, 1);
 	m_shrinkStartDeadline = m_stateCountDown - md->m_shrinkDelay;
 	m_growStartDeadline =   m_stateCountDown - md->m_growDelay;
 	m_sustainDeadline  = m_growStartDeadline - md->m_growTime;
@@ -106,8 +103,8 @@ DynamicShroudClearingRangeUpdate::DynamicShroudClearingRangeUpdate( Thing *thing
 
 	m_doneForeverFrame = TheGameLogic->getFrame() + m_stateCountDown;// a failsafe to force a shutdown on schedule
 
-//	m_shrinkStartDeadline;	
-//	m_doneForeverFrame; //	
+//	m_shrinkStartDeadline;
+//	m_doneForeverFrame; //
 
 	m_decalsCreated = FALSE;
 	m_nativeClearingRange = 200;// a sensible default
@@ -135,7 +132,7 @@ DynamicShroudClearingRangeUpdate::DynamicShroudClearingRangeUpdate( Thing *thing
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-DynamicShroudClearingRangeUpdate::~DynamicShroudClearingRangeUpdate( void )
+DynamicShroudClearingRangeUpdate::~DynamicShroudClearingRangeUpdate()
 {
 	killGridDecals();// just in case
 
@@ -157,7 +154,7 @@ void DynamicShroudClearingRangeUpdate::createGridDecals( const RadiusDecalTempla
 
 
 //-------------------------------------------------------------------------------------------------
-void DynamicShroudClearingRangeUpdate::animateGridDecals( void )
+void DynamicShroudClearingRangeUpdate::animateGridDecals()
 {
 
 	const Coord3D *ctr = getObject()->getPosition();
@@ -171,8 +168,8 @@ void DynamicShroudClearingRangeUpdate::animateGridDecals( void )
 
 	for (int d = 0; d < GRID_FX_DECAL_COUNT; ++d)
 	{
-		pos.x = ctr->x + (sinf(angle) * radius);
-		pos.y = ctr->y + (cosf(angle) * radius);
+		pos.x = ctr->x + (WWMath::Sinf(angle) * radius);
+		pos.y = ctr->y + (WWMath::Cosf(angle) * radius);
 
 		pos.x -= ((Int)pos.x)%23;
 		pos.y -= ((Int)pos.y)%23;
@@ -202,7 +199,7 @@ void DynamicShroudClearingRangeUpdate::killGridDecals()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-UpdateSleepTime DynamicShroudClearingRangeUpdate::update( void )
+UpdateSleepTime DynamicShroudClearingRangeUpdate::update()
 {
 	if (m_state == DSCRU_SLEEPING) {
 		return UPDATE_SLEEP_NONE;
@@ -243,7 +240,7 @@ UpdateSleepTime DynamicShroudClearingRangeUpdate::update( void )
 		{
 			animateGridDecals();
 
-			m_currentClearingRange += m_nativeClearingRange / max(1.0f, (Real)md->m_growTime);
+			m_currentClearingRange += m_nativeClearingRange / std::max((Real)md->m_growTime, 1.0f);
 			if (m_currentClearingRange >= m_nativeClearingRange)
 				m_state = DSCRU_SUSTAINING;
 			break;
@@ -256,7 +253,7 @@ UpdateSleepTime DynamicShroudClearingRangeUpdate::update( void )
 		}
 		case DSCRU_SHRINKING :
 		{
-			m_currentClearingRange -= (m_nativeClearingRange-md->m_finalVision) / max(1.0f, (Real)md->m_shrinkTime);
+			m_currentClearingRange -= (m_nativeClearingRange-md->m_finalVision) / std::max((Real)md->m_shrinkTime, 1.0f);
 			break;
 		}
 		case DSCRU_DONE_FOREVER :
@@ -269,16 +266,18 @@ UpdateSleepTime DynamicShroudClearingRangeUpdate::update( void )
 	}
 
 	if ( m_stateCountDown > 0 ) m_stateCountDown --;// it is important that this gets called every frame without sleeping
-	//beacuse it handles animation and may need to respond to changing vision range from scripts & stuff
+	//because it handles animation and may need to respond to changing vision range from scripts & stuff
 
 
 	if( m_changeIntervalCountdown > 0 )
 		m_changeIntervalCountdown--;
 	else
-	{// reset per change timer
+	{
+		// reset per change timer
 		m_changeIntervalCountdown = ( m_state == DSCRU_GROWING ? md->m_growInterval : md->m_changeInterval);
 		me->setShroudClearingRange( m_currentClearingRange );
-		if (m_state == DSCRU_DONE_FOREVER) { // We are done forever, and have done the final update, so sleep.+
+		if (m_state == DSCRU_DONE_FOREVER) {
+			// We are done forever, and have done the final update, so sleep.+
 			m_state = DSCRU_SLEEPING;
 		}
 	}
@@ -342,7 +341,7 @@ void DynamicShroudClearingRangeUpdate::crc( Xfer *xfer )
 	// extend base class
 	UpdateModule::crc( xfer );
 
-}  // end crc
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
@@ -379,19 +378,19 @@ void DynamicShroudClearingRangeUpdate::xfer( Xfer *xfer )
 	xfer->xferBool( &m_decalsCreated );
 
 	xfer->xferReal( &m_visionChangePerInterval );
-	
+
 	xfer->xferReal( &m_nativeClearingRange );
 	xfer->xferReal( &m_currentClearingRange );
 
-}  // end xfer
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void DynamicShroudClearingRangeUpdate::loadPostProcess( void )
+void DynamicShroudClearingRangeUpdate::loadPostProcess()
 {
 
 	// extend base class
 	UpdateModule::loadPostProcess();
 
-}  // end loadPostProcess
+}

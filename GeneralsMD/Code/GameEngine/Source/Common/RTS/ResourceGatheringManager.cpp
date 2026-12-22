@@ -27,7 +27,7 @@
 // gathering type decisions based on them.
 // Author: Graham Smallwood, January, 2002
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/ResourceGatheringManager.h"
 
@@ -40,6 +40,7 @@
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/UpdateModule.h"
+#include <Utility/erase_adapter.h>
 
 ResourceGatheringManager::ResourceGatheringManager()
 {
@@ -53,7 +54,7 @@ ResourceGatheringManager::~ResourceGatheringManager()
 
 void ResourceGatheringManager::addSupplyCenter( Object *newCenter )
 {
-	if( newCenter == NULL )
+	if( newCenter == nullptr )
 		return;
 
 	m_supplyCenters.push_back( newCenter->getID() );
@@ -61,26 +62,15 @@ void ResourceGatheringManager::addSupplyCenter( Object *newCenter )
 
 void ResourceGatheringManager::removeSupplyCenter( Object *oldCenter )
 {
-	if( oldCenter == NULL )
+	if( oldCenter == nullptr )
 		return;
 
-	ObjectID targetID = oldCenter->getID();
-
-	objectIDListIterator iterator = m_supplyCenters.begin();
-	while( iterator != m_supplyCenters.end() )
-	{
-		if( targetID == *iterator )
-		{
-			iterator = m_supplyCenters.erase( iterator );
-		}
-		else
-			iterator++;
-	}
+	std::erase( m_supplyCenters, oldCenter->getID() );
 }
 
 void ResourceGatheringManager::addSupplyWarehouse( Object *newWarehouse )
 {
-	if( newWarehouse == NULL )
+	if( newWarehouse == nullptr )
 		return;
 
 	m_supplyWarehouses.push_back( newWarehouse->getID() );
@@ -88,36 +78,25 @@ void ResourceGatheringManager::addSupplyWarehouse( Object *newWarehouse )
 
 void ResourceGatheringManager::removeSupplyWarehouse( Object *oldWarehouse )
 {
-	if( oldWarehouse == NULL )
+	if( oldWarehouse == nullptr )
 		return;
 
-	ObjectID targetID = oldWarehouse->getID();
-
-	objectIDListIterator iterator = m_supplyWarehouses.begin();
-	while( iterator != m_supplyWarehouses.end() )
-	{
-		if( targetID == *iterator )
-		{
-			iterator = m_supplyWarehouses.erase( iterator );
-		}
-		else
-			iterator++;
-	}
+	std::erase( m_supplyWarehouses, oldWarehouse->getID() );
 }
 
 static Real computeRelativeCost( Object *queryObject, Object *destObject, Real *pureDistanceSquared )
 {
 	/** @todo This gets filled with Pathfinding computations, analysis of Boxes remaining,
-			Threat calculations, paths of other trucks, and other fancy stuff. 
+			Threat calculations, paths of other trucks, and other fancy stuff.
 	*/
 
 	//A good score is a very small number.
 
-	if( queryObject == NULL  ||  destObject == NULL )
+	if( queryObject == nullptr  ||  destObject == nullptr )
 		return FLT_MAX;
-	
+
 	if( !TheActionManager->canTransferSuppliesAt(queryObject, destObject) )
-		return FLT_MAX;// Handles emptyness and alliances
+		return FLT_MAX;// Handles emptiness and alliances
 
 	DockUpdateInterface *dockInterface = destObject->getDockUpdateInterface();
 	if( !dockInterface->isClearToApproach( queryObject ) )
@@ -129,7 +108,7 @@ static Real computeRelativeCost( Object *queryObject, Object *destObject, Real *
 
 	// I need the distance, but I don't want to count on the coincidence that
 	// the abstract 'cost' this function returns happens to be just the distance, since it could
-	// become more complicated	
+	// become more complicated
 	if( pureDistanceSquared )
 		*pureDistanceSquared = distSquared;
 
@@ -138,11 +117,11 @@ static Real computeRelativeCost( Object *queryObject, Object *destObject, Real *
 
 Object *ResourceGatheringManager::findBestSupplyWarehouse( Object *queryObject )
 {
-	Object *bestWarehouse = NULL;
+	Object *bestWarehouse = nullptr;
 	Real maxDistanceSquared = 100000;
 
-	if( ( queryObject == NULL ) || ( queryObject->getAI() == NULL ) )
-		return NULL;
+	if( ( queryObject == nullptr ) || ( queryObject->getAI() == nullptr ) )
+		return nullptr;
 
 	SupplyTruckAIInterface *supplyTruckAI = queryObject->getAI()->getSupplyTruckAIInterface();
 	if( supplyTruckAI )
@@ -155,7 +134,7 @@ Object *ResourceGatheringManager::findBestSupplyWarehouse( Object *queryObject )
 			static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
 			SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*)dock->findUpdateModule( key_warehouseUpdate );
 			//If remotely okay, let User win.
-			if( warehouseModule && computeRelativeCost( queryObject, dock, NULL ) != FLT_MAX )
+			if( warehouseModule && computeRelativeCost( queryObject, dock, nullptr ) != FLT_MAX )
 				return dock;
 		}
 		// Please note, there is not a separate Warehouse and Center memory by Design.  Because
@@ -176,7 +155,7 @@ Object *ResourceGatheringManager::findBestSupplyWarehouse( Object *queryObject )
 		ObjectID currentID = *iterator;
 		Object *currentWarehouse =TheGameLogic->findObjectByID(currentID);
 
-		if( currentWarehouse == NULL )
+		if( currentWarehouse == nullptr )
 		{
 			iterator = m_supplyWarehouses.erase( iterator );
 		}
@@ -199,10 +178,10 @@ Object *ResourceGatheringManager::findBestSupplyWarehouse( Object *queryObject )
 
 Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
 {
-	Object *bestCenter = NULL;
+	Object *bestCenter = nullptr;
 
-	if( ( queryObject == NULL ) || ( queryObject->getAI() == NULL ) )
-		return NULL;
+	if( ( queryObject == nullptr ) || ( queryObject->getAI() == nullptr ) )
+		return nullptr;
 
 	SupplyTruckAIInterface *supplyTruckAI = queryObject->getAI()->getSupplyTruckAIInterface();
 	if( supplyTruckAI )
@@ -213,9 +192,9 @@ Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
 		if( dock )
 		{
 			static const NameKeyType key_centerUpdate = NAMEKEY("SupplyCenterDockUpdate");
-			SupplyWarehouseDockUpdate *centerModule = (SupplyWarehouseDockUpdate*)dock->findUpdateModule( key_centerUpdate );
+			SupplyCenterDockUpdate *centerModule = (SupplyCenterDockUpdate*)dock->findUpdateModule( key_centerUpdate );
 			//If remotely okay, let User win.
-			if( centerModule && computeRelativeCost( queryObject, dock, NULL ) != FLT_MAX )
+			if( centerModule && computeRelativeCost( queryObject, dock, nullptr ) != FLT_MAX )
 				return dock;
 		}
 		// Please note, there is not a separate Warehouse and Center memory by Design.  Because
@@ -232,13 +211,13 @@ Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
 		ObjectID currentID = *iterator;
 		Object *currentCenter =TheGameLogic->findObjectByID(currentID);
 
-		if( currentCenter == NULL )
+		if( currentCenter == nullptr )
 		{
-			iterator = m_supplyWarehouses.erase( iterator );
+			iterator = m_supplyCenters.erase( iterator );
 		}
 		else
 		{
-			Real currentCost = computeRelativeCost( queryObject, currentCenter, NULL );
+			Real currentCost = computeRelativeCost( queryObject, currentCenter, nullptr );
 			if( currentCost < bestCost )
 			{
 				bestCenter = currentCenter;
@@ -258,7 +237,7 @@ Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
 void ResourceGatheringManager::crc( Xfer *xfer )
 {
 
-}  // end crc
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
@@ -279,13 +258,13 @@ void ResourceGatheringManager::xfer( Xfer *xfer )
 	// supply centers
 	xfer->xferSTLObjectIDList( &m_supplyCenters );
 
-}  // end xfer
+}
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void ResourceGatheringManager::loadPostProcess( void )
+void ResourceGatheringManager::loadPostProcess()
 {
 
-}  // end loadPostProcess
+}
 

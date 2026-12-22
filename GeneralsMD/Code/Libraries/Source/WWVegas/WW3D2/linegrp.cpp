@@ -26,23 +26,22 @@
  *                                                                                             *
  *              Original Author:: Hector Yee                                                   *
  *                                                                                             *
- *                      $Author:: Kenny Mitchell                                               * 
- *                                                                                             * 
+ *                      $Author:: Kenny Mitchell                                               *
+ *                                                                                             *
  *                     $Modtime:: 06/26/02 4:04p                                             $*
  *                                                                                             *
  *                    $Revision:: 2                                                            $*
  *                                                                                             *
  * 06/26/02 KM Matrix name change to avoid MAX conflicts                                       *
- *---------------------------------------------------------------------------------------------*
- * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#include "sharebuf.h"
+#include "WWLib/sharebuf.h"
 #include "linegrp.h"
 #include "texture.h"
 #include "vertmaterial.h"
 #include "dx8wrapper.h"
-#include "wwmath.h"
+#include "Renderer.h"
+#include "WWMath/wwmath.h"
 #include "rinfo.h"
 #include "camera.h"
 #include "dx8indexbuffer.h"
@@ -56,28 +55,28 @@
 // and the LineUCoord determines the U coordinate of the texture to use
 // the V coordinate is always 0 at the flat end of the tetrahedron
 // and 1 at the apex
-LineGroupClass::LineGroupClass(void) :
-	StartLineLoc(NULL),
-	EndLineLoc(NULL),
-	LineDiffuse(NULL),
-	TailDiffuse(NULL),
-	ALT(NULL),
-	LineSize(NULL),
-	LineUCoord(NULL),
+LineGroupClass::LineGroupClass() :
+	StartLineLoc(nullptr),
+	EndLineLoc(nullptr),
+	LineDiffuse(nullptr),
+	TailDiffuse(nullptr),
+	ALT(nullptr),
+	LineSize(nullptr),
+	LineUCoord(nullptr),
 	LineCount(0),
-	Texture(NULL),
+	Texture(nullptr),
 	Flags(0),
 	Shader(ShaderClass::_PresetAdditiveSpriteShader),
 	DefaultLineSize(0.0f),
 	DefaultLineColor(1.0f, 1.0f, 1.0f),
-	DefaultLineAlpha(1.0f),		
+	DefaultLineAlpha(1.0f),
 	DefaultLineUCoord(0.0f),
 	DefaultTailDiffuse(0.0f, 0.0f, 0.0f, 0.0f),
 	LineMode(TETRAHEDRON)
 {
 }
 
-LineGroupClass::~LineGroupClass(void)
+LineGroupClass::~LineGroupClass()
 {
 	REF_PTR_RELEASE(StartLineLoc);
 	REF_PTR_RELEASE(EndLineLoc);
@@ -92,11 +91,11 @@ LineGroupClass::~LineGroupClass(void)
 void LineGroupClass::Set_Arrays(
 	ShareBufferClass<Vector3> *startlocs,
 	ShareBufferClass<Vector3> *endlocs,
-	ShareBufferClass<Vector4> *diffuse,		
+	ShareBufferClass<Vector4> *diffuse,
 	ShareBufferClass<Vector4> *taildiffuse,
 	ShareBufferClass<unsigned int> *alt,
-	ShareBufferClass<float> *sizes,	
-	ShareBufferClass<float> *ucoords, 
+	ShareBufferClass<float> *sizes,
+	ShareBufferClass<float> *ucoords,
 	int active_line_count
 	)
 {
@@ -108,7 +107,7 @@ void LineGroupClass::Set_Arrays(
 	WWASSERT(startlocs->Get_Count() == endlocs->Get_Count());
 	WWASSERT(!diffuse || startlocs->Get_Count() == diffuse->Get_Count());
 	WWASSERT(!alt || startlocs->Get_Count() == alt->Get_Count());
-	WWASSERT(!sizes || startlocs->Get_Count() == sizes->Get_Count());	
+	WWASSERT(!sizes || startlocs->Get_Count() == sizes->Get_Count());
 	WWASSERT(!ucoords || startlocs->Get_Count() == ucoords->Get_Count());
 	WWASSERT(!taildiffuse || startlocs->Get_Count() == taildiffuse->Get_Count());
 
@@ -117,7 +116,7 @@ void LineGroupClass::Set_Arrays(
 	REF_PTR_SET(LineDiffuse,diffuse);
 	REF_PTR_SET(TailDiffuse,taildiffuse);
 	REF_PTR_SET(ALT,alt);
-	REF_PTR_SET(LineSize,sizes);	
+	REF_PTR_SET(LineSize,sizes);
 	REF_PTR_SET(LineUCoord,ucoords);
 
 	if (ALT) {
@@ -133,7 +132,7 @@ void LineGroupClass::Set_Line_Size(float size)
 	DefaultLineSize = size;
 }
 
-float LineGroupClass::Get_Line_Size(void)
+float LineGroupClass::Get_Line_Size()
 {
 	return DefaultLineSize;
 }
@@ -143,7 +142,7 @@ void LineGroupClass::Set_Line_Color(const Vector3 &color)
 	DefaultLineColor = color;
 }
 
-Vector3 LineGroupClass::Get_Line_Color(void)
+Vector3 LineGroupClass::Get_Line_Color()
 {
 	return DefaultLineColor;
 }
@@ -153,7 +152,7 @@ void LineGroupClass::Set_Tail_Diffuse(const Vector4 &tdiffuse)
 	DefaultTailDiffuse = tdiffuse;
 }
 
-Vector4 LineGroupClass::Get_Tail_Diffuse(void)
+Vector4 LineGroupClass::Get_Tail_Diffuse()
 {
 	return DefaultTailDiffuse;
 }
@@ -163,7 +162,7 @@ void LineGroupClass::Set_Line_Alpha(float alpha)
 	DefaultLineAlpha = alpha;
 }
 
-float LineGroupClass::Get_Line_Alpha(void)
+float LineGroupClass::Get_Line_Alpha()
 {
 	return DefaultLineAlpha;
 }
@@ -173,15 +172,15 @@ void LineGroupClass::Set_Line_UCoord(float ucoord)
 	DefaultLineUCoord = ucoord;
 }
 
-float LineGroupClass::Get_Line_UCoord(void)
+float LineGroupClass::Get_Line_UCoord()
 {
 	return DefaultLineUCoord;
 }
 
 void LineGroupClass::Set_Flag(FlagsType flag, bool on)
 {
-	if (on) Flags |= 1 << flag; 
-	else 
+	if (on) Flags |= 1 << flag;
+	else
 		Flags &= ~(1 << flag);
 }
 
@@ -195,13 +194,13 @@ void LineGroupClass::Set_Texture(TextureClass* texture)
 	REF_PTR_SET(Texture,texture);
 }
 
-TextureClass * LineGroupClass::Get_Texture(void)
+TextureClass * LineGroupClass::Get_Texture()
 {
 	if (Texture) Texture->Add_Ref();
 	return Texture;
 }
 
-TextureClass * LineGroupClass::Peek_Texture(void)
+TextureClass * LineGroupClass::Peek_Texture()
 {
 	return Texture;
 }
@@ -211,7 +210,7 @@ void LineGroupClass::Set_Shader(const ShaderClass &shader)
 	Shader = shader;
 }
 
-ShaderClass LineGroupClass::Get_Shader(void)
+ShaderClass LineGroupClass::Get_Shader()
 {
 	return Shader;
 }
@@ -221,7 +220,7 @@ void LineGroupClass::Set_Line_Mode(LineModeType linemode)
 	LineMode = linemode;
 }
 
-LineGroupClass::LineModeType LineGroupClass::Get_Line_Mode(void)
+LineGroupClass::LineModeType LineGroupClass::Get_Line_Mode()
 {
 	return LineMode;
 }
@@ -249,7 +248,7 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 		Shader.Set_Primary_Gradient(ShaderClass::GRADIENT_DISABLE);
 	}
 
-	// If Texture is non-NULL enable texturing in shader - otherwise disable.
+	// If Texture is non-null enable texturing in shader - otherwise disable.
 	if (Texture) {
 		Shader.Set_Texturing(ShaderClass::TEXTURING_ENABLE);
 	} else {
@@ -257,9 +256,9 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 	}
 
 	VertexMaterialClass * linemat = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(linemat);
-	DX8Wrapper::Set_Shader(Shader);
-	DX8Wrapper::Set_Texture(0, Texture);
+	Renderer::Set_Material(linemat);
+	Renderer::Set_Shader(Shader);
+	Renderer::Set_Texture(0, Texture);
 	REF_PTR_RELEASE(linemat);
 
 	WWASSERT(StartLineLoc && StartLineLoc->Get_Array());
@@ -269,22 +268,22 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 	const bool sort = (Shader.Get_Dst_Blend_Func() != ShaderClass::DSTBLEND_ZERO) && (Shader.Get_Alpha_Test() == ShaderClass::ALPHATEST_DISABLE) && (WW3D::Is_Sorting_Enabled());
 
 	// the 3 offsets in view space
-	const static Vector3 offset_a = Vector3(WWMath::Cos(WWMATH_PI / 2),			WWMath::Sin(WWMATH_PI /2 ), 0);
-	const static Vector3 offset_b = Vector3(WWMath::Cos(7 * WWMATH_PI / 6),		WWMath::Sin(7 * WWMATH_PI / 6), 0);
-	const static Vector3 offset_c = Vector3(WWMath::Cos(11 * WWMATH_PI / 6),	WWMath::Sin(11 * WWMATH_PI / 6), 0);
+	const static Vector3 offset_a = Vector3(WWMath::Cosf_Legacy(WWMATH_PI / 2),			WWMath::Sinf_Legacy(WWMATH_PI /2 ), 0);
+	const static Vector3 offset_b = Vector3(WWMath::Cosf_Legacy(7 * WWMATH_PI / 6),		WWMath::Sinf_Legacy(7 * WWMATH_PI / 6), 0);
+	const static Vector3 offset_c = Vector3(WWMath::Cosf_Legacy(11 * WWMATH_PI / 6),	WWMath::Sinf_Legacy(11 * WWMATH_PI / 6), 0);
 
 	static Vector3 offset[3];
-	
+
 	offset[0].Set(offset_a);
 	offset[1].Set(offset_b);
 	offset[2].Set(offset_c);
 
 	// Save off the view matrix
 	Matrix4x4 view;
-	DX8Wrapper::Get_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Transform(RenderTransform_View, view);
 
 	Matrix4x4 identity(true);
-	DX8Wrapper::Set_Transform(D3DTS_WORLD, identity);	
+	Renderer::Set_Transform(RenderTransform_World, identity);
 
 	// if the points are in world space, transform the offsets
 	if (Get_Flag(TRANSFORM)) {
@@ -296,9 +295,9 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 			Matrix3D::Transform_Vector(xform_mat, offset[i], &offset[i]);
 		}
 	} else {
-		DX8Wrapper::Set_Transform(D3DTS_VIEW, identity);
+		Renderer::Set_Transform(RenderTransform_View, identity);
 	}
-	
+
 	int num_tris=0;
 	int num_indices=0;
 	int num_vertices=0;
@@ -314,10 +313,10 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 			num_indices		=3 * num_tris;
 			num_vertices	=6 * LineCount;
 			break;
-	}	
+	}
 
 	// construct the tetrahedra in the index buffers
-	// assume first vertex is the apex, followed by offset[0-3]	
+	// assume first vertex is the apex, followed by offset[0-3]
 
 	DynamicIBAccessClass iba(sort?BUFFER_TYPE_DYNAMIC_SORTING:BUFFER_TYPE_DYNAMIC_DX8,num_indices);
 
@@ -325,7 +324,6 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 		DynamicIBAccessClass::WriteLockClass lock(&iba);
 		unsigned short *ibptr = lock.Get_Index_Array();
 		unsigned short j, idx;
-		try {
 		switch (LineMode)	{
 			case TETRAHEDRON:
 				for (j=0; j<LineCount; j++) {
@@ -333,7 +331,7 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 					// apex, offset[1], offset[0]
 					*ibptr++	= idx + 0;
 					*ibptr++	= idx + 2;
-					*ibptr++	= idx + 1;			
+					*ibptr++	= idx + 1;
 					// apex, offset[2], offset[1]
 					*ibptr++	= idx + 0;
 					*ibptr++	= idx + 3;
@@ -380,16 +378,12 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 					*ibptr++ = idx + 3;
 					*ibptr++ = idx + 5;
 					*ibptr++ = idx + 4;
-				}			
+				}
 				break;
 		}
-		IndexBufferExceptionFunc();
-		} catch(...) {
-			IndexBufferExceptionFunc();
-		}
-	}	// writing to ib
+	}
 
-	// make the vertex buffers	
+	// make the vertex buffers
 
 	DynamicVBAccessClass vba(sort ? BUFFER_TYPE_DYNAMIC_SORTING : BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,num_vertices);
 
@@ -401,7 +395,7 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 		Vector3 loc, start, end;
 		int point, j;
 		float size = DefaultLineSize;
-		Vector4 diffuse(DefaultLineColor.X, DefaultLineColor.Y, DefaultLineColor.Z, DefaultLineAlpha);		
+		Vector4 diffuse(DefaultLineColor.X, DefaultLineColor.Y, DefaultLineColor.Z, DefaultLineAlpha);
 		float ucoord = DefaultLineUCoord;
 		Vector4 taildiffuse = DefaultTailDiffuse;
 
@@ -435,7 +429,7 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 						vb->diffuse	= DX8Wrapper::Convert_Color(diffuse);
 						vb->u1		= ucoord;
 						vb->v1		= 0.0f;
-						vb++;				
+						vb++;
 					}
 					break;
 			case PRISM:
@@ -448,12 +442,12 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 						vb->diffuse	= DX8Wrapper::Convert_Color(diffuse);
 						vb->u1		= ucoord;
 						vb->v1		= 0.0f;
-						vb++;				
+						vb++;
 					}
 					// Do not merge loops. The vb has to be written in a specific order
 					// (This is to optimize AGP memory write)
 
-					// end cap 
+					// end cap
 					for (j=0; j<3; j++) {
 						loc.Set(end + size * offset[j]);
 						vb->x			= loc.X;
@@ -462,28 +456,28 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 						vb->diffuse	= DX8Wrapper::Convert_Color(taildiffuse);
 						vb->u1		= ucoord;
 						vb->v1		= 1.0f;
-						vb++;				
+						vb++;
 					}
 					break;
 			}
 
 		}
-	} // writing to vb
+	}
 
-	DX8Wrapper::Set_Index_Buffer(iba, 0);
-	DX8Wrapper::Set_Vertex_Buffer(vba);
-	
+	Renderer::Set_Index_Buffer(iba, 0);
+	Renderer::Set_Vertex_Buffer(vba);
+
 	if (sort) {
 		SortingRendererClass::Insert_Triangles(0, num_tris, 0, num_vertices);
 	} else {
-		DX8Wrapper::Draw_Triangles(0, num_tris, 0, num_vertices);
-	}		
-	
+		Renderer::Draw_Triangles(0, num_tris, 0, num_vertices);
+	}
+
 	// restore the matrices
-	DX8Wrapper::Set_Transform(D3DTS_VIEW, view);
+	Renderer::Set_Transform(RenderTransform_View, view);
 }
 
-int LineGroupClass::Get_Polygon_Count(void)
+int LineGroupClass::Get_Polygon_Count()
 {
 	switch (LineMode) {
 		case TETRAHEDRON:

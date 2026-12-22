@@ -32,15 +32,14 @@
  *                                                                                             *
  *                    $Revision:: 28                                                          $*
  *                                                                                             *
- *---------------------------------------------------------------------------------------------*
- * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "meshmatdesc.h"
 #include "texture.h"
 #include "vertmaterial.h"
-#include "realcrc.h"
+#include "WWLib/realcrc.h"
 #include	"dx8wrapper.h"
+#include	"Renderer.h"
 #include "dx8caps.h"
 #include "meshmdl.h"
 
@@ -63,7 +62,7 @@ MatBufferClass::MatBufferClass(const MatBufferClass & that) :
 	}
 }
 
-MatBufferClass::~MatBufferClass(void)
+MatBufferClass::~MatBufferClass()
 {
 	for (int i=0; i<Count; i++) {
 		REF_PTR_RELEASE(Array[i]);
@@ -107,7 +106,7 @@ TexBufferClass::TexBufferClass(const TexBufferClass & that) :
 	}
 }
 
-TexBufferClass::~TexBufferClass(void)
+TexBufferClass::~TexBufferClass()
 {
 	for (int i=0;i<Count;i++) {
 		REF_PTR_RELEASE(Array[i]);
@@ -159,7 +158,7 @@ bool UVBufferClass::Is_Equal_To(const UVBufferClass & that)
 }
 
 
-void UVBufferClass::Update_CRC(void)
+void UVBufferClass::Update_CRC()
 {
 	CRC = CRC_Memory((unsigned char *)Get_Array(),Get_Count() * sizeof(Vector2));
 }
@@ -175,32 +174,32 @@ void UVBufferClass::Update_CRC(void)
 **************************************************************************************************/
 ShaderClass MeshMatDescClass::NullShader(0);	// Used to mark no shader data
 
-MeshMatDescClass::MeshMatDescClass(void) :
+MeshMatDescClass::MeshMatDescClass() :
 	PassCount(1),
 	VertexCount(0),
 	PolyCount(0)
 {
 	for (int array=0;array < MAX_COLOR_ARRAYS; array++) {
-		ColorArray[array] = NULL;
+		ColorArray[array] = nullptr;
 	}
 
 	for (int uvarray=0;uvarray<MAX_UV_ARRAYS;uvarray++) {
-		UV[uvarray] = NULL;
+		UV[uvarray] = nullptr;
 	}
 
 	for (int pass=0; pass < MAX_PASSES; pass++) {
 		for (int stage=0; stage < MAX_TEX_STAGES; stage++) {
 			UVSource[pass][stage] = -1;
-			Texture[pass][stage] = NULL;
-			TextureArray[pass][stage] = NULL;
+			Texture[pass][stage] = nullptr;
+			TextureArray[pass][stage] = nullptr;
 		}
 		DCGSource[pass] = VertexMaterialClass::MATERIAL;
 		DIGSource[pass] = VertexMaterialClass::MATERIAL;
 
 		Shader[pass] = 0; //ShaderClass::_PresetOpaqueSolidShader;
-		Material[pass] = NULL;
-		ShaderArray[pass] = NULL;
-		MaterialArray[pass] = NULL;
+		Material[pass] = nullptr;
+		ShaderArray[pass] = nullptr;
+		MaterialArray[pass] = nullptr;
 	}
 }
 
@@ -213,27 +212,27 @@ MeshMatDescClass::MeshMatDescClass(const MeshMatDescClass & that) :
 	int stage;
 	int array;
 
-	// init everything to NULL
+	// init everything to nullptr
 	for (array=0;array < MAX_COLOR_ARRAYS; array++) {
-		ColorArray[array] = NULL;
+		ColorArray[array] = nullptr;
 	}
 	for (array=0;array < MAX_UV_ARRAYS; array++) {
-		UV[array] = NULL;
+		UV[array] = nullptr;
 	}
 
 	for (pass=0; pass < MAX_PASSES; pass++) {
 		for (stage=0; stage < MAX_TEX_STAGES; stage++) {
 			UVSource[pass][stage] = -1;
-			Texture[pass][stage] = NULL;
-			TextureArray[pass][stage] = NULL;
+			Texture[pass][stage] = nullptr;
+			TextureArray[pass][stage] = nullptr;
 		}
 		DCGSource[pass] = VertexMaterialClass::MATERIAL;
 		DIGSource[pass] = VertexMaterialClass::MATERIAL;
 
 		Shader[pass] = 0; //ShaderClass::_PresetOpaqueSolidShader;
-		Material[pass] = NULL;
-		ShaderArray[pass] = NULL;
-		MaterialArray[pass] = NULL;
+		Material[pass] = nullptr;
+		ShaderArray[pass] = nullptr;
+		MaterialArray[pass] = nullptr;
 	}
 
 	*this = that;
@@ -292,7 +291,7 @@ MeshMatDescClass::operator = (const MeshMatDescClass & that)
 	return *this;
 }
 
-MeshMatDescClass::~MeshMatDescClass(void)
+MeshMatDescClass::~MeshMatDescClass()
 {
 	Reset(0,0,0);
 }
@@ -346,7 +345,7 @@ void MeshMatDescClass::Init_Alternate(MeshMatDescClass & default_materials,MeshM
 
 	// Color arrays
 	for (int array=0; array<MAX_COLOR_ARRAYS; array++) {
-		if (alternate_materials.ColorArray[array] != NULL) {
+		if (alternate_materials.ColorArray[array] != nullptr) {
 			REF_PTR_SET(ColorArray[array],alternate_materials.ColorArray[array]);
 		} else {
 			REF_PTR_SET(ColorArray[array],default_materials.ColorArray[array]);
@@ -398,7 +397,7 @@ void MeshMatDescClass::Init_Alternate(MeshMatDescClass & default_materials,MeshM
 
 			// Texture pointer(s):  If alternate_materials has either a single texture or an array of textures,
 			// then add-ref only the texture data it contains.  Otherwise, add-ref the data in default_materials.
-			if ((alternate_materials.Texture[pass][stage] != NULL) || (alternate_materials.TextureArray[pass][stage])) {
+			if ((alternate_materials.Texture[pass][stage] != nullptr) || (alternate_materials.TextureArray[pass][stage])) {
 				REF_PTR_SET(Texture[pass][stage] , alternate_materials.Texture[pass][stage]);
 				REF_PTR_SET(TextureArray[pass][stage] , alternate_materials.TextureArray[pass][stage]);
 			} else {
@@ -419,7 +418,7 @@ void MeshMatDescClass::Init_Alternate(MeshMatDescClass & default_materials,MeshM
 		REF_PTR_SET(ShaderArray[pass],default_materials.ShaderArray[pass]);
 
 		// Vertex Materials.  If alternate_materials has either a single or array of materials, then copy them
-		if ((alternate_materials.Material[pass] != NULL) || (alternate_materials.MaterialArray[pass] != NULL)) {
+		if ((alternate_materials.Material[pass] != nullptr) || (alternate_materials.MaterialArray[pass] != nullptr)) {
 			REF_PTR_SET(Material[pass],alternate_materials.Material[pass]);
 			REF_PTR_SET(MaterialArray[pass],alternate_materials.MaterialArray[pass]);
 		} else {
@@ -428,33 +427,33 @@ void MeshMatDescClass::Init_Alternate(MeshMatDescClass & default_materials,MeshM
 				Material[pass] = NEW_REF(VertexMaterialClass,(*(default_materials.Material[pass])));
 			} else {
 				if (default_materials.MaterialArray[pass]) {
-					WWDEBUG_SAY(("Unimplemented case: mesh has more than one default vertex material but no alternate vertex materials have been defined.\r\n"));
+					WWDEBUG_SAY(("Unimplemented case: mesh has more than one default vertex material but no alternate vertex materials have been defined."));
 				}
-				Material[pass] = NULL;
+				Material[pass] = nullptr;
 			}
 		}
 	}
 }
 
-bool MeshMatDescClass::Is_Empty(void)
+bool MeshMatDescClass::Is_Empty()
 {
 	for (int array=0; array<MAX_COLOR_ARRAYS; array++) {
-		if (ColorArray[array] != NULL) return false;
+		if (ColorArray[array] != nullptr) return false;
 	}
 
 	for (int uvarray=0; uvarray<MAX_UV_ARRAYS; uvarray++) {
-		if (UV[uvarray] != NULL) return false;
+		if (UV[uvarray] != nullptr) return false;
 	}
 
 	for (int pass=0; pass<MAX_PASSES; pass++) {
 		for (int stage=0; stage<MAX_TEX_STAGES; stage++) {
-			if (Texture[pass][stage] != NULL) return false;
-			if (TextureArray[pass][stage] != NULL) return false;
+			if (Texture[pass][stage] != nullptr) return false;
+			if (TextureArray[pass][stage] != nullptr) return false;
 		}
 
-//		if (UVIndex[pass] != NULL) return false;
-		if (Material[pass] != NULL) return false;
-		if (MaterialArray[pass] != NULL) return false;
+//		if (UVIndex[pass] != nullptr) return false;
+		if (Material[pass] != nullptr) return false;
+		if (MaterialArray[pass] != nullptr) return false;
 
 	}
 
@@ -500,13 +499,13 @@ VertexMaterialClass * MeshMatDescClass::Get_Material(int vidx,int pass) const
 
 		return MaterialArray[pass]->Get_Element(vidx);
 
-	} else if (Material[pass] != NULL) {
+	} else if (Material[pass] != nullptr) {
 
 		Material[pass]->Add_Ref();
 		return Material[pass];
 
 	}
-	return NULL;
+	return nullptr;
 }
 
 ShaderClass	MeshMatDescClass::Get_Shader(int pidx,int pass) const
@@ -523,13 +522,13 @@ TextureClass * MeshMatDescClass::Get_Texture(int pidx,int pass,int stage) const
 
 		return TextureArray[pass][stage]->Get_Element(pidx);
 
-	} else if (Texture[pass][stage] != NULL) {
+	} else if (Texture[pass][stage] != nullptr) {
 
 		Texture[pass][stage]->Add_Ref();
 		return Texture[pass][stage];
 
 	}
-	return NULL;
+	return nullptr;
 }
 
 VertexMaterialClass * MeshMatDescClass::Peek_Material(int vidx,int pass) const
@@ -550,7 +549,7 @@ TextureClass * MeshMatDescClass::Peek_Texture(int pidx,int pass,int stage) const
 
 TexBufferClass * MeshMatDescClass::Get_Texture_Array(int pass,int stage,bool create)
 {
-	if (create && TextureArray[pass][stage] == NULL) {
+	if (create && TextureArray[pass][stage] == nullptr) {
 		TextureArray[pass][stage] = NEW_REF(TexBufferClass,(PolyCount, "MeshMatDescClass::TextureArray"));
 	}
 	return TextureArray[pass][stage];
@@ -558,7 +557,7 @@ TexBufferClass * MeshMatDescClass::Get_Texture_Array(int pass,int stage,bool cre
 
 MatBufferClass * MeshMatDescClass::Get_Material_Array(int pass,bool create)
 {
-	if (create && MaterialArray[pass] == NULL) {
+	if (create && MaterialArray[pass] == nullptr) {
 		MaterialArray[pass] = NEW_REF(MatBufferClass,(VertexCount, "MeshMatDescClass::MaterialArray"));
 	}
 	return MaterialArray[pass];
@@ -566,14 +565,14 @@ MatBufferClass * MeshMatDescClass::Get_Material_Array(int pass,bool create)
 
 ShaderClass * MeshMatDescClass::Get_Shader_Array(int pass,bool create)
 {
-	if (create && ShaderArray[pass] == NULL) {
+	if (create && ShaderArray[pass] == nullptr) {
 		ShaderArray[pass] = NEW_REF(ShareBufferClass<ShaderClass>,(PolyCount, "MeshMatDescClass::ShaderArray"));
 		ShaderArray[pass]->Clear();
 	}
 	if (ShaderArray[pass]) {
 		return ShaderArray[pass]->Get_Array();
 	}
-	return NULL;
+	return nullptr;
 }
 
 void MeshMatDescClass::Make_UV_Array_Unique(int pass,int stage)
@@ -588,7 +587,7 @@ void MeshMatDescClass::Make_UV_Array_Unique(int pass,int stage)
 
 void MeshMatDescClass::Make_Color_Array_Unique(int array)
 {
-	if ((ColorArray[array] != NULL) && (ColorArray[array]->Num_Refs() > 1)) {
+	if ((ColorArray[array] != nullptr) && (ColorArray[array]->Num_Refs() > 1)) {
 		ShareBufferClass<unsigned> * unique_color_array = NEW_REF(ShareBufferClass<unsigned>,(*ColorArray[array]));
 		ColorArray[array]->Release_Ref();
 		ColorArray[array] = unique_color_array;
@@ -624,13 +623,13 @@ void MeshMatDescClass::Install_UV_Array(int pass,int stage,Vector2 * uvs,int cou
 		** Find the first empty UV-array slot
 		*/
 		int new_index = 0;
-		while ((UV[new_index] != NULL) && (new_index < MAX_UV_ARRAYS)) {
+		while ((UV[new_index] != nullptr) && (new_index < MAX_UV_ARRAYS)) {
 			new_index++;
 		}
 
 		if (new_index < MAX_UV_ARRAYS) {
 
-			WWASSERT(UV[new_index] == NULL);
+			WWASSERT(UV[new_index] == nullptr);
 			UV[new_index] = NEW_REF(UVBufferClass,(count, "MeshMatDescClass::UV"));
 			memcpy(UV[new_index]->Get_Array(),uvs,count * sizeof(Vector2));
 			UV[new_index]->Update_CRC();  // update the crc for future comparision
@@ -640,6 +639,8 @@ void MeshMatDescClass::Install_UV_Array(int pass,int stage,Vector2 * uvs,int cou
 }
 
 
+// TheSuperHackers @bugfix Cryo 10/09/2026 Skip null materials to prevent crashes and
+// use each vertex's material colors to avoid incorrect ambient/emissive vertex colors.
 void MeshMatDescClass::Post_Load_Process(bool lighting_enabled,MeshModelClass * parent)
 {
 	/*
@@ -647,30 +648,31 @@ void MeshMatDescClass::Post_Load_Process(bool lighting_enabled,MeshModelClass * 
 	** Pre-multiply the vertex color arrays.
 	*/
 	bool set_lighting_to_false=true;
-	for (int pass=0; pass<PassCount; pass++) {
+	int pass=0;
+	for (; pass<PassCount; pass++) {
 
 		/*
 		** If this pass doesn't have a vertex material, create one
 		*/
-		if ((Material[pass] == NULL) && (MaterialArray[pass] == NULL)) {
+		if ((Material[pass] == nullptr) && (MaterialArray[pass] == nullptr)) {
 			Material[pass] = NEW_REF(VertexMaterialClass,());
 		}
 
 		/*
 		** Configure the materials to source the uv coordinates and colors
 		*/
-		if (Material[pass] != NULL) {
+		if (Material[pass] != nullptr) {
 
 			Configure_Material(Material[pass],pass,lighting_enabled);
 
 		} else {
-			VertexMaterialClass * prev_mtl = NULL;
+			VertexMaterialClass * prev_mtl = nullptr;
 			VertexMaterialClass * mtl = Peek_Material(pass,0);
 
 			for (int vidx=0; vidx<VertexCount; vidx++) {
 
 				mtl = Peek_Material(vidx,pass);
-				if ((mtl != prev_mtl) && (mtl != NULL)) {
+				if ((mtl != prev_mtl) && (mtl != nullptr)) {
 					Configure_Material(mtl,pass,lighting_enabled);
 					prev_mtl = mtl;
 				}
@@ -681,71 +683,43 @@ void MeshMatDescClass::Post_Load_Process(bool lighting_enabled,MeshModelClass * 
 
 		if (!ColorArray[0] && !ColorArray[1]) continue;	// If no color arrays, we don't have a problem
 
-		Vector3 single_diffuse(0.0f,0.0f,0.0f);
-		Vector3 single_ambient(0.0f,0.0f,0.0f);
-		Vector3 single_emissive(0.0f,0.0f,0.0f);
-		float single_opacity=1.0f;
-		bool single_diffuse_used=true;
-		bool single_ambient_used=true;
-		bool single_emissive_used=true;
-		bool single_opacity_used=true;
 		bool diffuse_used=false;
 		bool ambient_used=false;
 		bool emissive_used=false;
-		bool opacity_used=false;
 
-		Vector3 mtl_diffuse;
-		Vector3 mtl_ambient;
-		Vector3 mtl_emissive;
-		float mtl_opacity = 1.0f;
+		VertexMaterialClass* prev_mtl = nullptr;
+		for (int vidx=0; vidx<VertexCount; vidx++)
+		{
+			VertexMaterialClass* mtl = Peek_Material(vidx,pass);
+			if (mtl == nullptr)
+			{
+				continue;
+			}
 
-		VertexMaterialClass * prev_mtl = NULL;
-		VertexMaterialClass * mtl = Peek_Material(0, pass);
-		if (mtl) {
-			mtl->Get_Diffuse(&single_diffuse);
-			single_opacity = mtl->Get_Opacity();
-			mtl->Get_Ambient(&single_ambient);
-			mtl->Get_Emissive(&single_emissive);
-
-			if (single_diffuse.X || single_diffuse.Y || single_diffuse.Z) diffuse_used=true;
-			if (single_ambient.X || single_ambient.Y || single_ambient.Z) ambient_used=true;
-			if (single_emissive.X || single_emissive.Y || single_emissive.Z) emissive_used=true;
-			if (single_opacity!=1.0f) opacity_used=true;
-		}
-
-		for (int vidx=0; vidx<VertexCount; vidx++) {
-			mtl = Peek_Material(vidx,pass);
-			if (mtl != prev_mtl) {
+			if (mtl != prev_mtl)
+			{
 				prev_mtl = mtl;
+				Vector3 mtl_diffuse;
+				Vector3 mtl_ambient;
+				Vector3 mtl_emissive;
 				mtl->Get_Diffuse(&mtl_diffuse);
-				mtl_opacity = mtl->Get_Opacity();
 				mtl->Get_Ambient(&mtl_ambient);
 				mtl->Get_Emissive(&mtl_emissive);
-			}
 
-			if (mtl_diffuse.X!=single_diffuse.X || mtl_diffuse.Y!=single_diffuse.Y || mtl_diffuse.Z!=single_diffuse.Z) {
-				single_diffuse_used=false;
-			}
-			if (mtl_ambient.X!=single_ambient.X || mtl_ambient.Y!=single_ambient.Y || mtl_ambient.Z!=single_ambient.Z) {
-				single_ambient_used=false;
-			}
-			if (mtl_emissive.X!=single_emissive.X || mtl_emissive.Y!=single_emissive.Y || mtl_emissive.Z!=single_emissive.Z) {
-				single_emissive_used=false;
-			}
-			if (mtl_opacity!=single_opacity) {
-				single_opacity_used=false;
-			}
+				diffuse_used = diffuse_used || mtl_diffuse.X || mtl_diffuse.Y || mtl_diffuse.Z;
+				ambient_used = ambient_used || mtl_ambient.X || mtl_ambient.Y || mtl_ambient.Z;
+				emissive_used = emissive_used || mtl_emissive.X || mtl_emissive.Y || mtl_emissive.Z;
 
-			if (mtl_diffuse.X || mtl_diffuse.Y || mtl_diffuse.Z) diffuse_used=true;
-			if (mtl_ambient.X || mtl_ambient.Y || mtl_ambient.Z) ambient_used=true;
-			if (mtl_emissive.X || mtl_emissive.Y || mtl_emissive.Z) emissive_used=true;
-			if (mtl_opacity!=1.0f) opacity_used=true;
-
+				if (diffuse_used && ambient_used && emissive_used)
+				{
+					break;
+				}
+			}
 		}
 
 		// If both DCG and DIG arrays are submitted, multiply them together to DCG channel
-		if ((DCGSource[pass] != VertexMaterialClass::MATERIAL) && (ColorArray[0] != NULL) &&
-			 (DIGSource[pass] != VertexMaterialClass::MATERIAL) && (ColorArray[1] != NULL)) {
+		if ((DCGSource[pass] != VertexMaterialClass::MATERIAL) && (ColorArray[0] != nullptr) &&
+			 (DIGSource[pass] != VertexMaterialClass::MATERIAL) && (ColorArray[1] != nullptr)) {
 			unsigned * diffuse_array = ColorArray[0]->Get_Array();
 			unsigned * emissive_array = ColorArray[1]->Get_Array();
 
@@ -760,20 +734,28 @@ void MeshMatDescClass::Post_Load_Process(bool lighting_enabled,MeshModelClass * 
 		}
 		DIGSource[pass]=VertexMaterialClass::MATERIAL;	// DIG channel no more
 
-		if ((DCGSource[pass] != VertexMaterialClass::MATERIAL) && (ColorArray[0] != NULL)) {
+		if ((DCGSource[pass] != VertexMaterialClass::MATERIAL) && (ColorArray[0] != nullptr)) {
 			unsigned * diffuse_array = ColorArray[0]->Get_Array();
 			Vector3 mtl_diffuse;
-			float mtl_opacity = 1.0f;
+			Vector3 mtl_ambient;
+			Vector3 mtl_emissive;
+			float mtl_opacity;
 
-			VertexMaterialClass * prev_mtl = NULL;
+			VertexMaterialClass * prev_mtl = nullptr;
 			VertexMaterialClass * mtl = Peek_Material(0,pass);
 
 			for (int vidx=0; vidx<VertexCount; vidx++) {
 
 				mtl = Peek_Material(vidx,pass);
+				if (mtl == nullptr) {
+					continue;
+				}
+
 				if (mtl != prev_mtl) {
 					prev_mtl = mtl;
 					mtl->Get_Diffuse(&mtl_diffuse);
+					mtl->Get_Ambient(&mtl_ambient);
+					mtl->Get_Emissive(&mtl_emissive);
 					mtl_opacity = mtl->Get_Opacity();
 				}
 
@@ -857,20 +839,20 @@ void MeshMatDescClass::Post_Load_Process(bool lighting_enabled,MeshModelClass * 
 		// HY: Earth and beyond uses a different fallback from Renegade with regards to bump environment maps
 		// we keep the pass but change it to an unbumped environment
 		if ( (Shader[pass].Get_Primary_Gradient() == ShaderClass::GRADIENT_BUMPENVMAP) &&
-			  (!DX8Wrapper::Is_Initted() || DX8Wrapper::Get_Current_Caps()->Support_Bump_Envmap() == false) )
+			  (!DX8Wrapper::Is_Initted() || Renderer::Supports_Bump_Envmap() == false) )
 		{
 			kill_pass = true;
 		}
 
 		if ( (Shader[pass].Get_Primary_Gradient() == ShaderClass::GRADIENT_BUMPENVMAPLUMINANCE) &&
-			  (!DX8Wrapper::Is_Initted() || DX8Wrapper::Get_Current_Caps()->Support_Bump_Envmap_Luminance() == false) )
+			  (!DX8Wrapper::Is_Initted() || Renderer::Supports_Bump_Envmap_Luminance() == false) )
 		{
 			kill_pass = true;
 		}
 		*/
 
 		if (kill_pass) {
-			if (Material[pass] != NULL) {
+			if (Material[pass] != nullptr) {
 				Material[pass]->Set_Ambient(0,0,0);
 				Material[pass]->Set_Diffuse(0,0,0);
 				Material[pass]->Set_Emissive(0,0,0);
@@ -883,59 +865,62 @@ void MeshMatDescClass::Post_Load_Process(bool lighting_enabled,MeshModelClass * 
 		}
 		// Set lighting to false if requested in all passes...
 		else if (set_lighting_to_false) {
-			Vector3 single_diffuse(0.0f,0.0f,0.0f);
-			Vector3 single_ambient(0.0f,0.0f,0.0f);
-			Vector3 single_emissive(0.0f,0.0f,0.0f);
 			bool diffuse_used=false;
 			bool ambient_used=false;
 			bool emissive_used=false;
 
-			Vector3 mtl_diffuse;
-			Vector3 mtl_ambient;
-			Vector3 mtl_emissive;
+			VertexMaterialClass* prev_mtl = nullptr;
+			for (int vidx=0; vidx<VertexCount; vidx++)
+			{
+				VertexMaterialClass* mtl = Peek_Material(vidx,pass);
+				if (mtl == nullptr)
+				{
+					continue;
+				}
 
-			VertexMaterialClass * prev_mtl = NULL;
-			VertexMaterialClass * mtl = Peek_Material(0, pass);
-			if (mtl) {
-				mtl->Get_Diffuse(&single_diffuse);
-				mtl->Get_Ambient(&single_ambient);
-				mtl->Get_Emissive(&single_emissive);
-
-				if (single_diffuse.X || single_diffuse.Y || single_diffuse.Z) diffuse_used=true;
-				if (single_ambient.X || single_ambient.Y || single_ambient.Z) ambient_used=true;
-				if (single_emissive.X || single_emissive.Y || single_emissive.Z) emissive_used=true;
-			}
-
-			for (int vidx=0; vidx<VertexCount; vidx++) {
-				mtl = Peek_Material(vidx,pass);
-				if (mtl != prev_mtl) {
+				if (mtl != prev_mtl)
+				{
 					prev_mtl = mtl;
+					Vector3 mtl_diffuse;
+					Vector3 mtl_ambient;
+					Vector3 mtl_emissive;
 					mtl->Get_Diffuse(&mtl_diffuse);
 					mtl->Get_Ambient(&mtl_ambient);
 					mtl->Get_Emissive(&mtl_emissive);
-				}
 
-				if (mtl_diffuse.X || mtl_diffuse.Y || mtl_diffuse.Z) diffuse_used=true;
-				if (mtl_ambient.X || mtl_ambient.Y || mtl_ambient.Z) ambient_used=true;
-				if (mtl_emissive.X || mtl_emissive.Y || mtl_emissive.Z) emissive_used=true;
+					diffuse_used = diffuse_used || mtl_diffuse.X || mtl_diffuse.Y || mtl_diffuse.Z;
+					ambient_used = ambient_used || mtl_ambient.X || mtl_ambient.Y || mtl_ambient.Z;
+					emissive_used = emissive_used || mtl_emissive.X || mtl_emissive.Y || mtl_emissive.Z;
+
+					if (diffuse_used && ambient_used && emissive_used)
+					{
+						break;
+					}
+				}
 			}
 
-			if ((DCGSource[pass] != VertexMaterialClass::MATERIAL) && (ColorArray[0] != NULL)) {
-				VertexMaterialClass * prev_mtl = NULL;
-				VertexMaterialClass * mtl = Peek_Material(0,pass);
-				for (int vidx=0; vidx<VertexCount; vidx++) {
-					mtl = Peek_Material(vidx,pass);
-					if (mtl != prev_mtl) {
+			// Turn off lighting only for emissive-only materials using vertex colors.
+			if (!diffuse_used && !ambient_used && emissive_used &&
+				(DCGSource[pass] != VertexMaterialClass::MATERIAL) && (ColorArray[0] != nullptr))
+			{
+				VertexMaterialClass* prev_mtl = nullptr;
+				for (int vidx=0; vidx<VertexCount; vidx++)
+				{
+					VertexMaterialClass* mtl = Peek_Material(vidx,pass);
+					if (mtl == nullptr)
+					{
+						continue;
+					}
+
+					if (mtl != prev_mtl)
+					{
 						prev_mtl = mtl;
-						// If only emissive is used apply emissive to color channel, set diffuse source to color 1, and turn off lighting
-						if (!diffuse_used && !ambient_used && emissive_used) {
-							mtl->Set_Lighting(false);
-						}
+						mtl->Set_Lighting(false);
 					}
 				}
 			}
 		}
-	}	
+	}
 }
 
 void MeshMatDescClass::Configure_Material(VertexMaterialClass * mtl,int pass,bool lighting_enabled)
@@ -954,26 +939,26 @@ void MeshMatDescClass::Configure_Material(VertexMaterialClass * mtl,int pass,boo
 	}
 }
 
-bool MeshMatDescClass::Do_Mappers_Need_Normals(void)
+bool MeshMatDescClass::Do_Mappers_Need_Normals()
 {
-	if (DX8Wrapper::Is_Initted() && DX8Wrapper::Get_Current_Caps()->Support_NPatches() && WW3D::Get_NPatches_Level()>1) return true;
+	if (DX8Wrapper::Is_Initted() && Renderer::Supports_NPatches() && WW3D::Get_NPatches_Level()>1) return true;
 
 	for (int pass=0; pass<PassCount; pass++) {
 		/*
 		** Check the materials on this pass to see if any have mappers which require normals
 		*/
-		if (Material[pass] != NULL) {
+		if (Material[pass] != nullptr) {
 
 			if (Material[pass]->Do_Mappers_Need_Normals()) return true;
 
 		} else {
-			VertexMaterialClass * prev_mtl = NULL;
+			VertexMaterialClass * prev_mtl = nullptr;
 			VertexMaterialClass * mtl = Peek_Material(pass,0);
 
 			for (int vidx=0; vidx<VertexCount; vidx++) {
 
 				mtl = Peek_Material(vidx,pass);
-				if ((mtl != prev_mtl) && (mtl != NULL)) {
+				if ((mtl != prev_mtl) && (mtl != nullptr)) {
 
 					if (mtl->Do_Mappers_Need_Normals()) return true;
 					prev_mtl = mtl;
