@@ -21,6 +21,7 @@
 #pragma once
 
 #include "Common/GameDefines.h"
+#include "Lib/BaseType.h"
 
 #include <math.h>
 
