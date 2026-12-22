@@ -132,4 +132,7 @@ public:
 	Bool getShowMoneyPerMinute() const;
 
 	Real getGameWindowTransitionSpeedMultiplier() const;
+
+	Bool getWidescreenCameraEnabled() const;
+	Bool getProportionalControlBarEnabled() const;
 };

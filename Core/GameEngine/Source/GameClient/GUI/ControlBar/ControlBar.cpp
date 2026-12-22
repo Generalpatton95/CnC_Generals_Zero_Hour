@@ -66,6 +66,7 @@
 #include "GameClient/ControlBarScheme.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/Display.h"
+#include "GameClient/Widescreen.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindowManager.h"
@@ -3841,5 +3842,14 @@ void ControlBar::setFullViewportHeight()
 
 void ControlBar::setScaledViewportHeight()
 {
+	// TheSuperHackers @info The proportional control bar does not cover the full display width,
+	// so the world must be drawn next to it.
+	const Bool isWideDisplay = TheDisplay->getWidth() > TheDisplay->getHeight() * widescreen::BaseAspect;
+	if (TheGlobalData->m_proportionalControlBar && isWideDisplay)
+	{
+		setFullViewportHeight();
+		return;
+	}
+
 	TheTacticalView->setHeight(TheDisplay->getHeight() * TheGlobalData->m_viewportHeightScale);
 }
