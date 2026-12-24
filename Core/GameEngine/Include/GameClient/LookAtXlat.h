@@ -28,6 +28,7 @@
 #pragma once
 
 #include "GameClient/InGameUI.h"
+#include "GameClient/WasdKeys.h"
 
 //-----------------------------------------------------------------------------
 // TheSuperHackers @feature The Screen Edge Scrolling can now be enabled or
@@ -53,6 +54,8 @@ public:
 	Bool hasMouseMovedRecently();
 	void setCurrentPos( const ICoord2D& pos );
 	void setScreenEdgeScrollMode(ScreenEdgeScrollMode mode);
+
+	static Bool canScrollWithWasd(); ///< true if new presses of the WASD keys scroll the camera
 
 	void resetModes(); //Used when disabling input, so when we reenable it we aren't stuck in a mode.
 
@@ -84,6 +87,12 @@ private:
 	ScreenEdgeScrollMode m_screenEdgeScrollMode;
 	UnsignedInt m_lastMouseMoveTimeMsec;				// real-time in milliseconds when mouse last moved
 
+	WasdKeys m_wasdKeys;
+	Bool m_wasdScrollDir[ WasdKeys::DIRECTION_COUNT ];
+
+	Bool isScrollDirPressed( Int dir ) const;
+	Bool isAnyScrollDirPressed() const;
+	void releaseStaleWasdKeys();
 	void setScrolling( ScrollType scrollType );
 	void stopScrolling();
 	Bool canScrollAtScreenEdge() const;

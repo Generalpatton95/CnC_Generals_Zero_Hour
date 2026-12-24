@@ -45,6 +45,7 @@
 #include "GameClient/Shell.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/KeyDefs.h"
+#include "GameClient/Keyboard.h"
 #include "GameClient/View.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/LookAtXlat.h"
@@ -62,6 +63,9 @@ enum
 	DIR_LEFT,
 	DIR_RIGHT
 };
+
+static_assert(DIR_UP == (Int)WasdKeys::DIRECTION_UP && DIR_DOWN == (Int)WasdKeys::DIRECTION_DOWN
+	&& DIR_LEFT == (Int)WasdKeys::DIRECTION_LEFT && DIR_RIGHT == (Int)WasdKeys::DIRECTION_RIGHT, "Directions must match");
 
 static Bool scrollDir[4] = { false, false, false, false };
 
@@ -132,6 +136,52 @@ Bool LookAtTranslator::canScrollAtScreenEdge() const
 }
 
 //-----------------------------------------------------------------------------
+Bool LookAtTranslator::canScrollWithWasd()
+{
+	return TheGlobalData->m_wasdScroll && !(TheShell && TheShell->isShellActive());
+}
+
+//-----------------------------------------------------------------------------
+Bool LookAtTranslator::isScrollDirPressed( Int dir ) const
+{
+	return scrollDir[dir] || m_wasdScrollDir[dir];
+}
+
+//-----------------------------------------------------------------------------
+Bool LookAtTranslator::isAnyScrollDirPressed() const
+{
+	for (Int i=0; i<4; ++i)
+	{
+		if (isScrollDirPressed(i))
+			return true;
+	}
+	return false;
+}
+
+//-----------------------------------------------------------------------------
+// The key up message does not arrive here if a text field took the keyboard focus, for example the
+// chat, or if the app lost its focus. Look at the real key state to not keep scrolling forever.
+//-----------------------------------------------------------------------------
+void LookAtTranslator::releaseStaleWasdKeys()
+{
+	static const KeyDefType keys[] = { KEY_W, KEY_S, KEY_A, KEY_D };
+	static_assert(ARRAY_SIZE(keys) == WasdKeys::DIRECTION_COUNT, "Incorrect array size");
+
+	Bool released = false;
+	for (Int i=0; i<WasdKeys::DIRECTION_COUNT; ++i)
+	{
+		if (m_wasdScrollDir[i] && !TheKeyboard->isKeyDown(keys[i]))
+		{
+			m_wasdScrollDir[i] = false;
+			released = true;
+		}
+	}
+
+	if (released && m_isScrolling && m_scrollType == SCROLL_KEY && !isAnyScrollDirPressed())
+		stopScrolling();
+}
+
+//-----------------------------------------------------------------------------
 LookAtTranslator::LookAtTranslator() :
 	m_isScrolling(false),
 	m_isRotating(false),
@@ -146,6 +196,9 @@ LookAtTranslator::LookAtTranslator() :
 	m_anchor.x = m_anchor.y = 0;
 	m_currentPos.x = m_currentPos.y = 0;
 	m_originalAnchor.x = m_originalAnchor.y = 0;
+
+	for (Int i=0; i<WasdKeys::DIRECTION_COUNT; ++i)
+		m_wasdScrollDir[i] = false;
 
 	OptionPreferences prefs;
 	m_screenEdgeScrollMode = prefs.getScreenEdgeScrollMode();
@@ -212,6 +265,11 @@ GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage 
 			UnsignedByte state	= msg->getArgument( 1 )->integer;
 			Bool isPressed = !(BitIsSet( state, KEY_STATE_UP ));
 
+			// Uses the unabridged key state, because the auto repeat flag does not fit into a byte.
+			const WasdKeys::Usage wasdUsage = m_wasdKeys.onKey(key, msg->getArgument( 1 )->integer, canScrollWithWasd());
+			if (wasdUsage == WasdKeys::USAGE_SCROLL)
+				m_wasdScrollDir[WasdKeys::getDirection(key)] = isPressed;
+
 			if (TheShell && TheShell->isShellActive())
 				break;
 
@@ -235,18 +293,13 @@ GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage 
 				break;
 
 			// see if we need to start/stop scrolling
-			Int numDirs = 0;
-			for (Int i=0; i<4; ++i)
-			{
-				if (scrollDir[i])
-					numDirs++;
-			}
+			const Bool anyDir = isAnyScrollDirPressed();
 
-			if (numDirs && !m_isScrolling)
+			if (anyDir && !m_isScrolling)
 			{
 				setScrolling( SCROLL_KEY );
 			}
-			else if (!numDirs && m_isScrolling)
+			else if (!anyDir && m_isScrolling)
 			{
 				stopScrolling();
 			}
@@ -439,6 +492,8 @@ GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage 
 		{
 			Coord2D offset = {0, 0};
 
+			releaseStaleWasdKeys();
+
 			if (m_isScrolling && !TheInGameUI->isScrolling())
 			{
 				// If we've been forced to stop scrolling (script action?)
@@ -485,19 +540,19 @@ GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage 
 					break;
 				case SCROLL_KEY:
 					{
-						if (scrollDir[DIR_UP])
+						if (isScrollDirPressed(DIR_UP))
 						{
 							offset.y -= TheGlobalData->m_verticalScrollSpeedFactor * fpsRatio * SCROLL_AMT * TheGlobalData->m_keyboardScrollFactor;
 						}
-						if (scrollDir[DIR_DOWN])
+						if (isScrollDirPressed(DIR_DOWN))
 						{
 							offset.y += TheGlobalData->m_verticalScrollSpeedFactor * fpsRatio * SCROLL_AMT * TheGlobalData->m_keyboardScrollFactor;
 						}
-						if (scrollDir[DIR_LEFT])
+						if (isScrollDirPressed(DIR_LEFT))
 						{
 							offset.x -= TheGlobalData->m_horizontalScrollSpeedFactor * fpsRatio * SCROLL_AMT * TheGlobalData->m_keyboardScrollFactor;
 						}
-						if (scrollDir[DIR_RIGHT])
+						if (isScrollDirPressed(DIR_RIGHT))
 						{
 							offset.x += TheGlobalData->m_horizontalScrollSpeedFactor * fpsRatio * SCROLL_AMT * TheGlobalData->m_keyboardScrollFactor;
 						}

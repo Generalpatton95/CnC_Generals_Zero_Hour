@@ -353,6 +353,16 @@ CursorCaptureMode OptionPreferences::getCursorCaptureMode() const
 	return mode;
 }
 
+// TheSuperHackers @feature Scrolls the camera with WASD. Commands on these keys then need SHIFT.
+Bool OptionPreferences::getWasdScrollEnabled() const
+{
+	OptionPreferences::const_iterator it = find("WasdScroll");
+	if (it == end())
+		return TheGlobalData->m_wasdScroll;
+
+	return stricmp(it->second.str(), "yes") == 0;
+}
+
 Bool OptionPreferences::getScreenEdgeScrollEnabledInWindowedApp() const
 {
 	OptionPreferences::const_iterator it = find("ScreenEdgeScrollEnabledInWindowedApp");

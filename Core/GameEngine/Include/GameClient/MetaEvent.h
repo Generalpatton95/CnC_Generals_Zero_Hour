@@ -29,6 +29,7 @@
 
 #include "Common/SubsystemInterface.h"
 #include "GameClient/KeyDefs.h"
+#include "GameClient/WasdKeys.h"
 #include "GameClient/InGameUI.h"
 
 
@@ -437,6 +438,7 @@ private:
 	};
 
 	KeyDownInfo m_keyDownInfos[KEY_COUNT];
+	WasdKeys m_wasdKeys;
 
 	enum { NUM_MOUSE_BUTTONS = 3 };
 	ICoord2D m_mouseDownPosition[NUM_MOUSE_BUTTONS];
@@ -451,6 +453,7 @@ private:
 	void onMouseEvent(const GameMessage *msg);
 
 	void onKeyEvent(const GameMessage *msg, GameMessageDisposition &disp);
+	static Bool hasUsableMapping(MappableKeyType keyType, MappableKeyModState keyModState);
 	void onKeyModStateRemoved(GameMessageDisposition &disp, MappableKeyModState keyModState);
 	void onKeyPressed(GameMessageDisposition &disp, KeyState systemKeyState, MappableKeyType keyType, MappableKeyModState keyModState);
 

@@ -110,6 +110,7 @@ public:
 	Bool isShift();
 	Bool isCtrl();
 	Bool isAlt();
+	Bool isKeyDown( KeyDefType key ) { return getKeyStateBit( key, KEY_STATE_DOWN ); }  ///< TRUE while the key is physically held
 	KeyState getModifierFlags() { return m_modifiers; }
 
 	// access methods for key data
