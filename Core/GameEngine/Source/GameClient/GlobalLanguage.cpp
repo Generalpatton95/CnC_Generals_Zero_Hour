@@ -283,7 +283,11 @@ Int GlobalLanguage::adjustFontSize(Int theFontSize)
 	// TheSuperHackers @todo This function is called very often.
 	// Therefore cache the adjustFactor on resolution change to not recompute it on every call.
 	const Real resolutionScaler = getResolutionFontSizeAdjustment();
-	const Real adjustFactor = getResolutionFontSizeScale(m_resolutionFontSizeMethod, resolutionScaler);
+	// TheSuperHackers @info The proportional control bar scales with the display height, so its text must as well.
+	const ResolutionFontSizeMethod method = TheGlobalData->m_proportionalControlBar
+		? ResolutionFontSizeMethod_Strict
+		: m_resolutionFontSizeMethod;
+	const Real adjustFactor = getResolutionFontSizeScale(method, resolutionScaler);
 	const Int pointSize = REAL_TO_INT_FLOOR(theFontSize * adjustFactor);
 
 	return pointSize;

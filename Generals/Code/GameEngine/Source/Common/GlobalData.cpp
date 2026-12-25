@@ -963,6 +963,9 @@ GlobalData::GlobalData()
 
 	m_gameWindowTransitionSpeedMultiplier = 1.0f;
 
+	m_widescreenCamera = TRUE;
+	m_proportionalControlBar = FALSE;
+
 	m_debugShowGraphicalFramerate = FALSE;
 
 	// By default, show all asserts.
@@ -1225,6 +1228,8 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_playerInfoListFontSize = optionPref.getPlayerInfoListFontSize();
 	TheWritableGlobalData->m_showMoneyPerMinute = optionPref.getShowMoneyPerMinute();
 	TheWritableGlobalData->m_gameWindowTransitionSpeedMultiplier = optionPref.getGameWindowTransitionSpeedMultiplier();
+	TheWritableGlobalData->m_widescreenCamera = optionPref.getWidescreenCameraEnabled();
+	TheWritableGlobalData->m_proportionalControlBar = optionPref.getProportionalControlBarEnabled();
 
 	TheWritableGlobalData->m_antiAliasLevel = optionPref.getAntiAliasing();
 	TheWritableGlobalData->m_textureFilteringMode = optionPref.getTextureFilterMode();

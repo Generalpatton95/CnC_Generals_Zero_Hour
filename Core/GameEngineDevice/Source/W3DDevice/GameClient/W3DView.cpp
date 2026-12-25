@@ -64,6 +64,7 @@
 #include "GameClient/Shell.h"
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/Water.h"
+#include "GameClient/Widescreen.h"
 
 #include "GameLogic/AI.h"			///< For AI debug (yes, I'm cheating for now)
 #include "GameLogic/AIPathfind.h"			///< For AI debug (yes, I'm cheating for now)
@@ -235,11 +236,30 @@ void W3DView::setWidth(Int width)
 
 	//we want to maintain the same scale, so we'll need to adjust the fov.
 	//default W3D fov for full-screen is 50 degrees.
-	m_3DCamera->Set_View_Plane((Real)width/(Real)TheDisplay->getWidth()*DEG_TO_RADF(50.0f),-1);
+	applyFieldOfView((Real)width/(Real)TheDisplay->getWidth()*DEG_TO_RADF(50.0f));
 
 	m_cameraAreaConstraintsValid = false;
 	m_recalcCamera = true;
 	m_lastScreenToTerrainValid = false;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Real W3DView::getViewWidthScale() const
+{
+	if (!TheGlobalData->m_widescreenCamera)
+		return 1.0f;
+
+	return widescreen::getViewWidthScale(TheDisplay->getWidth(), TheDisplay->getHeight());
+}
+
+//-------------------------------------------------------------------------------------------------
+// TheSuperHackers @feature The field of view is horizontal and was designed for 4:3. Without widening it,
+// a wide display shows less of the world than a 4:3 display because top and bottom are cropped.
+//-------------------------------------------------------------------------------------------------
+void W3DView::applyFieldOfView(Real angle)
+{
+	m_3DCamera->Set_View_Plane(widescreen::widenFieldOfView(angle, getViewWidthScale()), -1);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -828,7 +848,7 @@ void W3DView::setCameraTransform(const Matrix3D &transform)
 	m_lastScreenToTerrainValid = false;
 
 #if defined(RTS_DEBUG)
-	m_3DCamera->Set_View_Plane( m_FOV, -1 );
+	applyFieldOfView( m_FOV );
 #endif
 
 	m_3DCamera->Set_Transform(transform);
@@ -3738,8 +3758,10 @@ bool W3DView::getDesiredTerrainDrawSize(ICoord2D &dimensions) const
 	{
 		// TheSuperHackers @info The scripted camera always uses the regular draw sizes
 		// and uses terrain oversize if it needs to enlarge.
-		dimensions.x = WorldHeightMap::NORMAL_DRAW_WIDTH;
-		dimensions.y = WorldHeightMap::NORMAL_DRAW_HEIGHT;
+		// TheSuperHackers @tweak Draws more terrain blocks when the widescreen camera sees more of the world.
+		const Real scale = getViewWidthScale();
+		dimensions.x = 1 + (Int)ceil((WorldHeightMap::NORMAL_DRAW_WIDTH / VERTEX_BUFFER_TILE_LENGTH) * scale) * VERTEX_BUFFER_TILE_LENGTH;
+		dimensions.y = 1 + (Int)ceil((WorldHeightMap::NORMAL_DRAW_HEIGHT / VERTEX_BUFFER_TILE_LENGTH) * scale) * VERTEX_BUFFER_TILE_LENGTH;
 		return true;
 	}
 

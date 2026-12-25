@@ -762,7 +762,24 @@ void OptionPreferences::getResolution(Int *xres, Int *yres)
 
 	OptionPreferences::const_iterator it = find("Resolution");
 	if (it == end())
+	{
+		// TheSuperHackers @tweak Defaults to the desktop resolution in fullscreen if no resolution was chosen yet.
+		// The display falls back to a safe resolution if this one does not work.
+		const Bool isDefault = *xres == DEFAULT_DISPLAY_WIDTH && *yres == DEFAULT_DISPLAY_HEIGHT;
+		if (isDefault && !TheGlobalData->m_windowed && !TheGlobalData->m_headless)
+		{
+			DEVMODE mode;
+			memset(&mode, 0, sizeof(mode));
+			mode.dmSize = sizeof(mode);
+			if (EnumDisplaySettings(nullptr, ENUM_CURRENT_SETTINGS, &mode)
+				&& mode.dmPelsWidth >= DEFAULT_DISPLAY_WIDTH && mode.dmPelsHeight >= DEFAULT_DISPLAY_HEIGHT)
+			{
+				*xres = mode.dmPelsWidth;
+				*yres = mode.dmPelsHeight;
+			}
+		}
 		return;
+	}
 
 	Int selectedXRes,selectedYRes;
 	if (sscanf(it->second.str(),"%d%d", &selectedXRes, &selectedYRes) != 2)
@@ -917,4 +934,24 @@ Real OptionPreferences::getGameWindowTransitionSpeedMultiplier() const
 
 	Real speed = (Real) atof(it->second.str());
 	return clamp(1.0f, speed, 1000.0f);
+}
+
+// TheSuperHackers @feature Shows more of the world at the sides on wide displays instead of cropping top and bottom.
+Bool OptionPreferences::getWidescreenCameraEnabled() const
+{
+	OptionPreferences::const_iterator it = find("WidescreenCamera");
+	if (it == end())
+		return TRUE;
+
+	return stricmp(it->second.str(), "yes") == 0;
+}
+
+// TheSuperHackers @feature Centers the control bar in its original proportions on wide displays instead of stretching it.
+Bool OptionPreferences::getProportionalControlBarEnabled() const
+{
+	OptionPreferences::const_iterator it = find("ProportionalControlBar");
+	if (it == end())
+		return FALSE;
+
+	return stricmp(it->second.str(), "yes") == 0;
 }
