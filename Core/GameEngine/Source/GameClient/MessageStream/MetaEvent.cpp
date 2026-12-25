@@ -43,6 +43,7 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/KeyDefs.h"
+#include "GameClient/LookAtXlat.h"
 #include "GameClient/ParticleSys.h"	// for ParticleSystemDebugDisplay
 #include "GameClient/Shell.h"
 #include "GameClient/WindowLayout.h"
@@ -538,7 +539,21 @@ void MetaEventTranslator::onKeyEvent(const GameMessage *msg, GameMessageDisposit
 	const KeyState systemKeyState = (KeyState)msg->getArgument(1)->integer;
 
 	const MappableKeyType keyType = getActionKeyType(systemKey);
-	const MappableKeyModState keyModState = getKeyModState(systemKeyState);
+	MappableKeyModState keyModState = getKeyModState(systemKeyState);
+
+	switch (m_wasdKeys.onKey(systemKey, systemKeyState, LookAtTranslator::canScrollWithWasd()))
+	{
+	case WasdKeys::USAGE_SCROLL:
+		// The key belongs to the camera.
+		return;
+	case WasdKeys::USAGE_SHORTCUT:
+		// Prefer a command that is really mapped to SHIFT and this key.
+		if (!hasUsableMapping(keyType, SHIFT))
+			keyModState = NONE;
+		break;
+	default:
+		break;
+	}
 
 	const Bool modStateRemoved = (keyType == MK_NONE) && (msg->getType() == GameMessage::MSG_RAW_KEY_UP);
 
@@ -550,6 +565,17 @@ void MetaEventTranslator::onKeyEvent(const GameMessage *msg, GameMessageDisposit
 	{
 		onKeyPressed(disp, systemKeyState, keyType, keyModState);
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool MetaEventTranslator::hasUsableMapping(MappableKeyType keyType, MappableKeyModState keyModState)
+{
+	for (const MetaMapRec *map = TheMetaMap->getFirstMetaMapRec(); map; map = map->m_next)
+	{
+		if (map->m_key == keyType && map->m_modState == keyModState && isMessageUsable(map->m_usableIn))
+			return TRUE;
+	}
+	return FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------

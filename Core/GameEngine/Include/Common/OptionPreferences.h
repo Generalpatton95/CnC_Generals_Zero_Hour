@@ -74,6 +74,7 @@ public:
 	Bool getDoubleClickAttackMoveEnabled();
 	Int getJpegQuality() const;
 	Real getScrollFactor();
+	Bool getWasdScrollEnabled() const;
 	Bool getDrawScrollAnchor();
 	Bool getMoveScrollAnchor();
 	Bool getCursorCaptureEnabledInWindowedGame() const;
@@ -132,4 +133,7 @@ public:
 	Bool getShowMoneyPerMinute() const;
 
 	Real getGameWindowTransitionSpeedMultiplier() const;
+
+	Bool getWidescreenCameraEnabled() const;
+	Bool getProportionalControlBarEnabled() const;
 };

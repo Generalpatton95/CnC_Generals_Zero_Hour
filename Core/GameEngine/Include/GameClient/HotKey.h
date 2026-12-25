@@ -55,6 +55,7 @@
 //-----------------------------------------------------------------------------
 #include "Common/SubsystemInterface.h"
 #include "Common/MessageStream.h"
+#include "GameClient/WasdKeys.h"
 //-----------------------------------------------------------------------------
 // FORWARD REFERENCES /////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
@@ -68,6 +69,9 @@ class HotKeyTranslator : public GameMessageTranslator
 public:
 	virtual GameMessageDisposition translateGameMessage(const GameMessage *msg) override;
 	virtual ~HotKeyTranslator() override { }
+
+private:
+	WasdKeys m_wasdKeys;
 };
 
 //-----------------------------------------------------------------------------

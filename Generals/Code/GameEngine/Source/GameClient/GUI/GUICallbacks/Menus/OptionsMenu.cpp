@@ -575,6 +575,13 @@ static void saveOptions()
 
 	// TheSuperHackers @todo Add checkbox ?
 	{
+		Bool enabled = pref->getWasdScrollEnabled();
+		(*pref)["WasdScroll"] = enabled ? "yes" : "no";
+		TheWritableGlobalData->m_wasdScroll = enabled;
+	}
+
+	// TheSuperHackers @todo Add checkbox ?
+	{
 		Bool enabled = pref->getPlayerObserverEnabled();
 		(*pref)["PlayerObserverEnabled"] = enabled ? "yes" : "no";
 		TheWritableGlobalData->m_enablePlayerObserver = enabled;

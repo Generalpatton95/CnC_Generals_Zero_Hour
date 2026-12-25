@@ -52,6 +52,7 @@
 //-----------------------------------------------------------------------------
 #include "GameClient/HotKey.h"
 #include "GameClient/KeyDefs.h"
+#include "GameClient/LookAtXlat.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Keyboard.h"
@@ -71,11 +72,19 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 	GameMessageDisposition disp = KEEP_MESSAGE;
 	GameMessage::Type t = msg->getType();
 
-	if ( t == GameMessage::MSG_RAW_KEY_UP)
+	if ( t == GameMessage::MSG_RAW_KEY_DOWN || t == GameMessage::MSG_RAW_KEY_UP )
 	{
 		const KeyDefType key = (KeyDefType)msg->getArgument(0)->integer;
 		const KeyState keyState = (KeyState)msg->getArgument(1)->integer;
-		if( keyState & KEY_STATE_MODIFIERS )
+		const WasdKeys::Usage wasdUsage = m_wasdKeys.onKey(key, keyState, LookAtTranslator::canScrollWithWasd());
+
+		if( t != GameMessage::MSG_RAW_KEY_UP )
+			return disp;
+
+		if( wasdUsage == WasdKeys::USAGE_SCROLL )
+			return disp;
+
+		if( wasdUsage != WasdKeys::USAGE_SHORTCUT && (keyState & KEY_STATE_MODIFIERS) )
 			return disp;
 
 		WideChar printableKey = TheKeyboard->getPrintableKey(key, 0);

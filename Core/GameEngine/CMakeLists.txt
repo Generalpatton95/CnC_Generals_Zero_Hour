@@ -233,7 +233,9 @@ set(GAMEENGINE_SRC
     Include/GameClient/TerrainVisual.h
     Include/GameClient/VideoPlayer.h
     Include/GameClient/View.h
+    Include/GameClient/Widescreen.h
     Include/GameClient/Water.h
+    Include/GameClient/WasdKeys.h
     Include/GameClient/WindowLayout.h
     Include/GameClient/WindowVideoManager.h
     Include/GameClient/WindowXlat.h
